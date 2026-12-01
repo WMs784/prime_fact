@@ -125,6 +125,73 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(len(members), len(set(members)))
 
 
+def folder_graph(*pairs):
+    """("folder/name", "folder/name") の組から、フォルダ付きの lakos の JSON を作る。"""
+    ids = {n for pair in pairs for n in pair}
+    return {
+        "nodes": {f"/lib/{n}.dart": {"label": n.split("/")[-1]} for n in ids},
+        "edges": [
+            {"from": f"/lib/{a}.dart", "to": f"/lib/{b}.dart", "directive": "import"}
+            for a, b in pairs
+        ],
+        "metrics": {"isAcyclic": True, "firstCycle": [], "numNodes": len(ids)},
+    }
+
+
+class FolderCyclesTest(unittest.TestCase):
+    def test_folder_of(self):
+        self.assertEqual(build.folder_of("/lib/calculator/judge.dart"), "calculator")
+        self.assertIsNone(build.folder_of("/lib/main.dart"))
+        self.assertIsNone(build.folder_of("/test/judge_test.dart"))
+
+    def test_one_way_dependencies_are_fine(self):
+        data = folder_graph(
+            ("history/history_page", "calculator/result_text"),
+            ("calculator/result_text", "format/number_style"),
+            ("history/history_page", "format/number_style"),
+        )
+        self.assertEqual(build.folder_cycles(data), [])
+
+    def test_imports_inside_a_folder_are_not_a_cycle(self):
+        data = folder_graph(
+            ("calculator/calculator_form", "calculator/calculator_controller"),
+        )
+        self.assertEqual(build.folder_cycles(data), [])
+
+    def test_mutual_folders_are_reported_with_their_imports(self):
+        data = folder_graph(
+            ("calculator/calculator_controller", "history/history_entry"),
+            ("history/history_entry", "calculator/factorization"),
+            ("history/history_page", "format/number_style"),
+        )
+        self.assertEqual(
+            build.folder_cycles(data),
+            [
+                (
+                    ["calculator", "history"],
+                    [
+                        ("calculator_controller", "history_entry"),
+                        ("history_entry", "factorization"),
+                    ],
+                )
+            ],
+        )
+
+    def test_a_longer_cycle_is_one_group(self):
+        data = folder_graph(
+            ("a/x", "b/y"),
+            ("b/y", "c/z"),
+            ("c/z", "a/w"),
+            ("c/z", "d/v"),
+        )
+        groups = [g for g, _ in build.folder_cycles(data)]
+        self.assertEqual(groups, [["a", "b", "c"]])
+
+    def test_files_directly_under_lib_are_ignored(self):
+        data = folder_graph(("main", "app/home_page"), ("app/home_page", "main"))
+        self.assertEqual(build.folder_cycles(data), [])
+
+
 class CheckTest(unittest.TestCase):
     def run_check(self, data):
         out = io.StringIO()
@@ -148,6 +215,19 @@ class CheckTest(unittest.TestCase):
         code, out = self.run_check(graph(("daily_banner", "daily_page"), acyclic=False))
         self.assertEqual(code, 1)
         self.assertIn("::error::循環依存", out)
+
+    def test_folder_cycle_fails(self):
+        data = folder_graph(
+            ("calculator/calculator_form", "format/result_text"),
+            ("format/result_text", "calculator/trivia"),
+        )
+        code, out = self.run_check(data)
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "::error::フォルダの循環依存: calculator / format"
+            "（calculator_form -> result_text, result_text -> trivia）",
+            out,
+        )
 
     def test_unassigned_file_fails(self):
         # 割り当てのないファイルは、そのファイルが絡む違反を見逃すので落とす

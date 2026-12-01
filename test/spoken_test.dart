@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:prime_fact/app/app_dependencies.dart';
 import 'package:prime_fact/calculator/calculator_form.dart';
 import 'package:prime_fact/calculator/factorization.dart';
+import 'package:prime_fact/calculator/spoken.dart';
 import 'package:prime_fact/calculator/trivia.dart';
 import 'package:prime_fact/format/number_style.dart';
-import 'package:prime_fact/format/spoken.dart';
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/history/history_page.dart';
 import 'package:prime_fact/l10n/app_localizations_en.dart';
@@ -167,7 +167,6 @@ void main() {
             body: CalculatorForm(
               calculator: (_, _) async => fact('12345', '3x5x823'),
               share: (_, _) async => ShareOutcome.sheet,
-              now: DateTime.now,
               numberStyle: NumberStyle.apostrophe,
             ),
           ),
@@ -202,7 +201,6 @@ void main() {
             body: CalculatorForm(
               calculator: (_, _) async => fact('12345', '3x5x823'),
               share: (_, _) async => ShareOutcome.sheet,
-              now: DateTime.now,
               numberStyle: NumberStyle.units,
             ),
           ),

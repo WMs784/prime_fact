@@ -2,6 +2,7 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:prime_fact/app/settings_repository.dart';
+import 'package:prime_fact/calculator/factorization.dart';
 import 'package:prime_fact/format/number_style.dart';
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/history/history_repository.dart';
@@ -28,10 +29,17 @@ class _Setting<T> {
 ///
 /// 保存の失敗は [bestEffort] の方針で握りつぶし、この起動中の状態は保つ。
 class HomeController extends ChangeNotifier {
-  new({required this.historyRepository, required this.settingsRepository});
+  new({
+    required this.historyRepository,
+    required this.settingsRepository,
+    required this.now,
+  });
 
   final HistoryRepository historyRepository;
   final SettingsRepository settingsRepository;
+
+  /// 履歴に残す計算時刻の取り方。
+  final DateTime Function() now;
 
   final _history = <HistoryEntry>[];
 
@@ -88,9 +96,9 @@ class HomeController extends ChangeNotifier {
     }
   }
 
-  /// 履歴に [entry] を追加して保存する。
-  Future<void> addHistory(HistoryEntry entry) async {
-    _history.add(entry);
+  /// 計算結果 [result] を、いまの時刻で履歴に追加して保存する。
+  Future<void> addHistory(Factorization result) async {
+    _history.add(HistoryEntry(result, timestamp: now()));
     _notify();
     // 読み込み前に保存すると、保存済みの履歴を上書きしてしまうので待つ
     await _historyLoaded;

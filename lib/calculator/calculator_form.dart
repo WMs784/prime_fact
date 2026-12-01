@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prime_fact/calculator/calculator.dart';
 import 'package:prime_fact/calculator/calculator_controller.dart';
+import 'package:prime_fact/calculator/factorization.dart';
+import 'package:prime_fact/calculator/result_text.dart';
+import 'package:prime_fact/calculator/spoken.dart';
 import 'package:prime_fact/format/number_style.dart';
-import 'package:prime_fact/format/result_text.dart';
-import 'package:prime_fact/format/spoken.dart';
-import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/l10n/app_localizations.dart';
 import 'package:prime_fact/shared/share.dart';
 
@@ -13,7 +13,6 @@ class CalculatorForm extends StatefulWidget {
   const new({
     required this.calculator,
     required this.share,
-    required this.now,
     super.key,
     this.numberStyle = NumberStyle.plain,
     this.onCalculated,
@@ -25,9 +24,8 @@ class CalculatorForm extends StatefulWidget {
   /// 結果の共有の仕方。
   final ResultSharer share;
 
-  /// 履歴に残す計算時刻の取り方。
-  final DateTime Function() now;
-  final void Function(HistoryEntry)? onCalculated;
+  /// 計算に成功したとき、その結果で呼ぶ（履歴に残すため）。
+  final void Function(Factorization)? onCalculated;
   final NumberStyle numberStyle;
 
   @override
@@ -42,7 +40,7 @@ class _CalculatorFormState extends State<CalculatorForm> {
   @override
   void initState() {
     super.initState();
-    _calc = CalculatorController(widget.calculator, now: widget.now);
+    _calc = CalculatorController(widget.calculator);
   }
 
   @override
@@ -75,9 +73,9 @@ class _CalculatorFormState extends State<CalculatorForm> {
       _calc.clearOutput();
       return;
     }
-    final entry = await _calc.calculate(inputNumber);
-    if (!mounted || entry == null) return;
-    widget.onCalculated?.call(entry);
+    final result = await _calc.calculate(inputNumber);
+    if (!mounted || result == null) return;
+    widget.onCalculated?.call(result);
   }
 
   Future<void> _copy(AppLocalizations loc) async {

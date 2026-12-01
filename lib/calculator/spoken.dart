@@ -1,7 +1,7 @@
 import 'package:prime_fact/calculator/factorization.dart';
+import 'package:prime_fact/calculator/result_text.dart';
 import 'package:prime_fact/calculator/trivia.dart';
 import 'package:prime_fact/format/number_style.dart';
-import 'package:prime_fact/format/result_text.dart';
 import 'package:prime_fact/l10n/app_localizations.dart';
 import 'package:prime_fact/shared/language.dart';
 

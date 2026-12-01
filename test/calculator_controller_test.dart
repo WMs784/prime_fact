@@ -9,13 +9,11 @@ import 'package:prime_fact/calculator/trivia.dart';
 
 import 'helpers/factorization.dart';
 
-final _t0 = DateTime(2026, 11, 21, 9, 30);
-
 CalculatorController _make(Calculator calculator) =>
-    CalculatorController(calculator, now: () => _t0);
+    CalculatorController(calculator);
 
 void main() {
-  test('a result is shown and returned as a history entry', () async {
+  test('a result is shown and returned', () async {
     BigInt? seen;
     final result = fact('60', '2^2x3x5');
     final c = _make((n, cancel) async {
@@ -24,25 +22,15 @@ void main() {
     });
     addTearDown(c.dispose);
 
-    final entry = await c.calculate(BigInt.from(60));
+    final returned = await c.calculate(BigInt.from(60));
 
     expect(c.isLoading, isFalse);
     final output = c.output;
     expect(output, isA<CalculatedOutput>());
     expect((output! as CalculatedOutput).factorization, same(result));
     expect((output as CalculatedOutput).trivia, isNull);
-    expect(entry?.input, '60');
-    expect(entry?.factors, '2^2x3x5');
-    expect(entry?.timestamp, _t0);
+    expect(returned, same(result));
     expect(seen, BigInt.from(60));
-  });
-
-  test('a prime is saved to history without factors', () async {
-    final c = _make((n, cancel) async => fact('7'));
-    addTearDown(c.dispose);
-    final entry = await c.calculate(BigInt.from(7));
-    expect(entry?.input, '7');
-    expect(entry?.factors, isNull);
   });
 
   test('a special number carries its trivia', () async {
@@ -56,9 +44,9 @@ void main() {
     final c = _make((n, cancel) async => throw Exception());
     addTearDown(c.dispose);
 
-    final entry = await c.calculate(BigInt.from(7));
+    final returned = await c.calculate(BigInt.from(7));
 
-    expect(entry, isNull);
+    expect(returned, isNull);
     expect(c.isLoading, isFalse);
     expect(c.output, isA<FailedOutput>());
   });

@@ -9,9 +9,21 @@ const _breakable = '\u200B';
 
 /// 数の直後に続く見出し（「は素数です！」など）。[trivia] があればそちらを出す。
 String resultHeader(AppLocalizations loc, Factorization f, Trivia? trivia) {
-  if (trivia != null) return triviaHeader(loc, trivia);
+  if (trivia != null) return _triviaHeader(loc, trivia);
   return f.isPrime ? loc.isPrime : loc.isNotPrime;
 }
+
+/// [trivia] の見出し。素数/合成数の見出しの代わりに出す。
+String _triviaHeader(AppLocalizations loc, Trivia trivia) => switch (trivia) {
+  Trivia.ramanujan => loc.isRamanujanNumber,
+  Trivia.grothendieck => loc.isGrothendieckPrime,
+  Trivia.perfect => loc.isPerfectNumber,
+  Trivia.mersenne => loc.isMersennePrime,
+  Trivia.fermat => loc.isFermatPrime,
+  Trivia.palindromicPrime => loc.isPalindromicPrime,
+  Trivia.sophieGermainPrime => loc.isSophieGermainPrime,
+  Trivia.twinPrime => loc.isTwinPrime,
+};
 
 /// 結果欄・コピー・共有・履歴に出す行。1 行目は見出し、合成数なら 2 行目に因数分解
 /// （例: `60は素数ではありません` / `60=2^2x3x5`）。
