@@ -1,9 +1,9 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:prime_fact/calculator/result_text.dart';
+import 'package:prime_fact/calculator/spoken.dart';
 import 'package:prime_fact/calculator/trivia.dart';
 import 'package:prime_fact/format/number_style.dart';
-import 'package:prime_fact/format/result_text.dart';
-import 'package:prime_fact/format/spoken.dart';
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/l10n/app_localizations.dart';
 

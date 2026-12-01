@@ -23,6 +23,7 @@ class _HomePageState extends State<HomePage> {
   late final HomeController _home = HomeController(
     historyRepository: _deps.historyRepository,
     settingsRepository: _deps.settingsRepository,
+    now: _deps.now,
   );
 
   @override
@@ -74,7 +75,6 @@ class _HomePageState extends State<HomePage> {
                   child: CalculatorForm(
                     calculator: _deps.calculator,
                     share: _deps.share,
-                    now: _deps.now,
                     onCalculated: _home.addHistory,
                     numberStyle: _home.numberStyle,
                   ),

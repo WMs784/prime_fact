@@ -12,6 +12,10 @@
 共通部品から他のファイルへの import）は赤い矢印で示す。HTML を作るときは警告を出すだけで
 失敗させない（サイトのデプロイを止めないため）。--check は違反・循環依存・未割り当てのファイルで
 失敗する（未割り当てを許すと、そのファイルが絡む違反を見逃し、ルールが形骸化するため）。
+
+lib/ 直下のフォルダ（機能: calculator, history など）同士の循環も見る。ファイル単位では循環が
+なくても、calculator -> history と history -> calculator の import が両方あると、2 つの機能は
+分けられなくなる。--check はこれでも失敗する。
 """
 
 import html
@@ -149,6 +153,53 @@ def classify(data):
     return names, level, edges, violations, unassigned
 
 
+def folder_of(node_id):
+    """`/lib/<フォルダ>/<ファイル>.dart` のフォルダ。lib/ 直下のファイル（main）と lib/ の外は None。"""
+    parts = node_id.split("/")
+    if len(parts) < 4 or parts[1] != "lib":
+        return None
+    return parts[2]
+
+
+def folder_cycles(data):
+    """フォルダ同士の依存の循環。循環ごとに（絡むフォルダ, 原因の import (from, to) の一覧）を返す。"""
+    names = {k: v["label"] for k, v in data["nodes"].items()}
+    deps = {}
+    crossing = []
+    for e in data["edges"]:
+        a, b = folder_of(e["from"]), folder_of(e["to"])
+        if a is None or b is None or a == b:
+            continue
+        deps.setdefault(a, set()).add(b)
+        crossing.append((a, b, names.get(e["from"]), names.get(e["to"])))
+
+    def reachable(start):
+        seen, todo = set(), [start]
+        while todo:
+            for nxt in deps.get(todo.pop(), ()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    todo.append(nxt)
+        return seen
+
+    folders = set(deps) | {b for bs in deps.values() for b in bs}
+    reach = {f: reachable(f) for f in folders}
+    cycles, done = [], set()
+    for f in sorted(folders):
+        if f in done:
+            continue
+        # 互いに行き来できるフォルダの集まり（強連結成分）。f だけなら循環ではない
+        group = {g for g in folders if g in reach[f] and f in reach[g]} | {f}
+        if len(group) < 2:
+            continue
+        done |= group
+        causes = sorted(
+            (x, y) for a, b, x, y in crossing if a in group and b in group
+        )
+        cycles.append((sorted(group), causes))
+    return cycles
+
+
 def layered_dot(data):
     names, level, edges, violations, unassigned = classify(data)
     rows = [(lv, label) for lv, label, _ in LAYERS]
@@ -217,13 +268,22 @@ def check(repo):
     cyclic = not data["metrics"]["isAcyclic"]
     if cyclic:
         print(f"::error::循環依存: {data['metrics']['firstCycle']}")
+    folder_cyclic = folder_cycles(data)
+    for group, causes in folder_cyclic:
+        imports = ", ".join(f"{x} -> {y}" for x, y in causes)
+        print(f"::error::フォルダの循環依存: {' / '.join(group)}（{imports}）")
+    if folder_cyclic:
+        print(
+            "lib/ のフォルダ（機能）同士は、一方向にだけ依存できます。"
+            "原因の import のどれかをなくすか、ファイルを置き場所に合ったフォルダへ移してください。"
+        )
     if violations:
         print(
             f"{len(violations)} 本の違反があります。上の層は下の層を使えますが、"
             "逆（下から上、共通部品から他のファイル）は使えません。"
             "ルールは tool/deps/build.py の LAYERS / SHARED にあります。"
         )
-    if violations or cyclic or unassigned:
+    if violations or cyclic or unassigned or folder_cyclic:
         return 1
     print(f"OK: {data['metrics']['numNodes']} ファイル、違反なし")
     return 0
@@ -253,6 +313,8 @@ def main():
         print(f"::warning::依存の向きの違反: {a} -> {b}")
     for n in unassigned:
         print(f"::warning::層が未割り当て: {n}（tool/deps/build.py に追記）")
+    for group, _ in folder_cycles(lib_json):
+        print(f"::warning::フォルダの循環依存: {' / '.join(group)}")
 
     lib_m, all_m = lib_json["metrics"], all_json["metrics"]
     n_viol = len(violations)

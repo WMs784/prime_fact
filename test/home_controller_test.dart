@@ -7,6 +7,8 @@ import 'package:prime_fact/format/number_style.dart';
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/history/history_repository.dart';
 
+import 'helpers/factorization.dart';
+
 class _History extends HistoryRepository {
   new(this.onLoad);
   final Future<List<HistoryEntry>> Function() onLoad;
@@ -49,6 +51,8 @@ class _Settings extends SettingsRepository {
   }
 }
 
+final _t0 = DateTime(2026, 11, 21, 9, 30);
+
 HistoryEntry _entry(String input) =>
     HistoryEntry.parse(input: input, timestamp: DateTime.utc(2026));
 
@@ -59,6 +63,7 @@ void main() {
     final c = HomeController(
       historyRepository: history,
       settingsRepository: settings,
+      now: () => _t0,
     );
     addTearDown(c.dispose);
     return c;
@@ -82,7 +87,7 @@ void main() {
         final c = make(repo);
         unawaited(c.load());
 
-        final adding = c.addHistory(_entry('0'));
+        final adding = c.addHistory(fact('0'));
         await pumpEventQueue();
         // 読み込みが終わるまでは保存しない
         expect(repo.saved, isEmpty);
@@ -99,7 +104,7 @@ void main() {
       final repo = _History(() => Future.error(StateError('unavailable')));
       final c = make(repo);
       unawaited(c.load());
-      await c.addHistory(_entry('0'));
+      await c.addHistory(fact('0'));
       expect(c.history.map((e) => e.input), ['0']);
       expect(repo.saved, isEmpty);
     });
@@ -108,8 +113,24 @@ void main() {
       final repo = _History(() async => [])..failSave = true;
       final c = make(repo);
       unawaited(c.load());
-      await c.addHistory(_entry('0'));
+      await c.addHistory(fact('0'));
       expect(c.history.map((e) => e.input), ['0']);
+    });
+
+    test('records the result with the time from now', () async {
+      final repo = _History(() async => []);
+      final c = make(repo);
+      unawaited(c.load());
+      await c.addHistory(fact('12', '2^2x3'));
+      await c.addHistory(fact('7'));
+      final [composite, prime] = c.history;
+      expect(composite.input, '12');
+      expect(composite.factors, '2^2x3');
+      expect(composite.timestamp, _t0);
+      // 素数は因数分解を保存しない
+      expect(prime.input, '7');
+      expect(prime.factors, isNull);
+      expect(repo.saved.last, ['12', '7']);
     });
 
     test('cannot be changed from outside', () async {
@@ -172,6 +193,7 @@ void main() {
     final c = HomeController(
       historyRepository: _History(() => loading.future),
       settingsRepository: settings,
+      now: () => _t0,
     );
     var notified = 0;
     c.addListener(() => notified++);

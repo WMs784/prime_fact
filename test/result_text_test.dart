@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prime_fact/calculator/result_text.dart';
 import 'package:prime_fact/calculator/trivia.dart';
 import 'package:prime_fact/format/number_style.dart';
-import 'package:prime_fact/format/result_text.dart';
 import 'package:prime_fact/l10n/app_localizations_en.dart';
 import 'package:prime_fact/l10n/app_localizations_ja.dart';
 
@@ -28,6 +28,24 @@ void main() {
         ja.isPerfectNumber,
       );
     });
+  });
+
+  test('every trivia has its own header', () {
+    final expected = {
+      Trivia.ramanujan: ja.isRamanujanNumber,
+      Trivia.grothendieck: ja.isGrothendieckPrime,
+      Trivia.perfect: ja.isPerfectNumber,
+      Trivia.mersenne: ja.isMersennePrime,
+      Trivia.fermat: ja.isFermatPrime,
+      Trivia.palindromicPrime: ja.isPalindromicPrime,
+      Trivia.sophieGermainPrime: ja.isSophieGermainPrime,
+      Trivia.twinPrime: ja.isTwinPrime,
+    };
+    expect(expected.keys, unorderedEquals(Trivia.values));
+    for (final MapEntry(:key, :value) in expected.entries) {
+      expect(resultHeader(ja, fact('7'), key), value, reason: '$key');
+      expect(resultHeader(en, fact('7'), key), isNot(value), reason: '$key');
+    }
   });
 
   group('resultLines', () {

@@ -1,5 +1,4 @@
 import 'package:prime_fact/calculator/judge.dart';
-import 'package:prime_fact/l10n/app_localizations.dart';
 
 /// 素数判定の見出しを差し替える、数の種類。優先度の高い順に並べている。
 enum Trivia {
@@ -56,15 +55,3 @@ bool _isPalindrome(BigInt n) {
   final s = n.toString();
   return s.length >= 2 && s == s.split('').reversed.join();
 }
-
-/// [trivia] の見出し（数の直後に続く文言。素数/合成数の見出しの代わりに出す）。
-String triviaHeader(AppLocalizations loc, Trivia trivia) => switch (trivia) {
-  Trivia.ramanujan => loc.isRamanujanNumber,
-  Trivia.grothendieck => loc.isGrothendieckPrime,
-  Trivia.perfect => loc.isPerfectNumber,
-  Trivia.mersenne => loc.isMersennePrime,
-  Trivia.fermat => loc.isFermatPrime,
-  Trivia.palindromicPrime => loc.isPalindromicPrime,
-  Trivia.sophieGermainPrime => loc.isSophieGermainPrime,
-  Trivia.twinPrime => loc.isTwinPrime,
-};

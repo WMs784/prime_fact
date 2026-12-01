@@ -1,8 +1,8 @@
 /// 因数分解の結果を表すデータ。
 ///
 /// 表示の文言（「は素数です！」など）や数の表示形式は持たない。画面・コピー・履歴・読み上げは、
-/// 表示するときの言語と形式で、それぞれここから組み立てる（`lib/format/result_text.dart`、
-/// `lib/format/spoken.dart`）。
+/// 表示するときの言語と形式で、それぞれここから組み立てる（`lib/calculator/result_text.dart`、
+/// `lib/calculator/spoken.dart`）。
 library;
 
 /// 素因数 [prime] の [exponent] 乗。
