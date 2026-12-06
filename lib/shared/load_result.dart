@@ -20,9 +20,8 @@ final class Corrupted<T> extends LoadResult<T> {
 
 /// 保存先自体にアクセスできなかった。保存済みのデータが残っているかもしれないので、
 /// 上書きしない。
+///
+/// 原因の例外は持たない（読み込みの失敗はログに出さず、扱いだけを決める）。
 final class Unavailable<T> extends LoadResult<T> {
-  const new(this.error);
-
-  /// 原因（調査用）。
-  final Object error;
+  const new();
 }

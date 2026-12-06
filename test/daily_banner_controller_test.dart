@@ -20,13 +20,13 @@ class _Repo implements DailyRepository {
   Future<LoadResult<DailyProgress?>> load(int dateKey) async {
     loads++;
     await gates[dateKey]?.future;
-    if (failLoad) return Unavailable(Exception('load'));
+    if (failLoad) return const Unavailable();
     return Loaded(stored[dateKey]);
   }
 
   @override
   Future<LoadResult<Map<int, DailyProgress>>> loadAll() async {
-    if (failLoadAll) return Unavailable(Exception('loadAll'));
+    if (failLoadAll) return const Unavailable();
     return Loaded(Map.of(stored));
   }
 

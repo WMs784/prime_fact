@@ -35,7 +35,7 @@ class _FakeRepo extends MemoryDailyRepository {
   Future<LoadResult<DailyProgress?>> load(int dateKey) async {
     loads++;
     await loadGate?.future;
-    if (failLoad) return Unavailable(Exception('load'));
+    if (failLoad) return const Unavailable();
     return Loaded(stored);
   }
 

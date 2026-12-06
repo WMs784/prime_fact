@@ -44,8 +44,8 @@ class PrefsDailyRepository implements DailyRepository {
   Future<LoadResult<DailyProgress?>> load(int dateKey) async {
     try {
       return _read(await _prefs(), _key(dateKey));
-    } catch (e) {
-      return Unavailable(e);
+    } catch (_) {
+      return const Unavailable();
     }
   }
 
@@ -54,8 +54,8 @@ class PrefsDailyRepository implements DailyRepository {
     final SharedPreferences prefs;
     try {
       prefs = await _prefs();
-    } catch (e) {
-      return Unavailable(e);
+    } catch (_) {
+      return const Unavailable();
     }
     final result = <int, DailyProgress>{};
     for (final key in prefs.getKeys()) {

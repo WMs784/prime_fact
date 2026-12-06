@@ -26,8 +26,8 @@ class PrefsHistoryRepository implements HistoryRepository {
     final SharedPreferences prefs;
     try {
       prefs = await _prefs();
-    } catch (e) {
-      return Unavailable(e);
+    } catch (_) {
+      return const Unavailable();
     }
     try {
       final raw = prefs.getString(_key);

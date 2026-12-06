@@ -15,7 +15,7 @@ class _Repo implements DailyRepository {
 
   @override
   Future<LoadResult<DailyProgress?>> load(int dateKey) async {
-    if (failLoad) return Unavailable(Exception('load'));
+    if (failLoad) return const Unavailable();
     if (corrupted) return const Corrupted();
     return Loaded(stored[dateKey]);
   }

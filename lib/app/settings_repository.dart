@@ -30,8 +30,8 @@ class PrefsSettingsRepository implements SettingsRepository {
     final SharedPreferences prefs;
     try {
       prefs = await _prefs();
-    } catch (e) {
-      return Unavailable(e);
+    } catch (_) {
+      return const Unavailable();
     }
     try {
       return Loaded(read(prefs));

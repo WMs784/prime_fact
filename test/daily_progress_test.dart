@@ -86,16 +86,8 @@ void main() {
     });
 
     test('an unavailable storage is reported, not thrown', () async {
-      final error = Exception('no storage');
-      final r = PrefsDailyRepository(() async => throw error);
-      expect(
-        await r.load(20261031),
-        isA<Unavailable<DailyProgress?>>().having(
-          (u) => u.error,
-          'error',
-          error,
-        ),
-      );
+      final r = PrefsDailyRepository(() async => throw Exception('no storage'));
+      expect(await r.load(20261031), isA<Unavailable<DailyProgress?>>());
       expect(await r.loadAll(), isA<Unavailable<Map<int, DailyProgress>>>());
     });
   });

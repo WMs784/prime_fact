@@ -331,7 +331,7 @@ class _FailOnceRepo extends MemoryDailyRepository {
   Future<LoadResult<Map<int, DailyProgress>>> loadAll() async {
     if (!_failed) {
       _failed = true;
-      return Unavailable(Exception('load'));
+      return const Unavailable();
     }
     return const Loaded({});
   }

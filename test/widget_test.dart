@@ -144,9 +144,7 @@ void main() {
   });
 
   testWidgets('History is not saved when loading it failed', (tester) async {
-    final repo = _FakeHistoryRepository(
-      () async => Unavailable(StateError('storage unavailable')),
-    );
+    final repo = _FakeHistoryRepository(() async => const Unavailable());
     _setLocale(tester, const Locale('en'));
     await tester.pumpWidget(
       PrimeFactApp(dependencies: AppDependencies(historyRepository: repo)),

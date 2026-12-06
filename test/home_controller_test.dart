@@ -102,7 +102,7 @@ void main() {
     );
 
     test('is not saved when loading it failed', () async {
-      final repo = _History(() async => Unavailable(StateError('unavailable')));
+      final repo = _History(() async => const Unavailable());
       final c = make(repo);
       unawaited(c.load());
       await c.addHistory(fact('0'));
@@ -187,8 +187,8 @@ void main() {
     test('an unavailable setting falls back to the default', () async {
       final c = make(_History(() async => const Loaded([])));
       unawaited(c.load());
-      settings.showDaily.complete(Unavailable(Exception('storage')));
-      settings.numberStyle.complete(Unavailable(Exception('storage')));
+      settings.showDaily.complete(const Unavailable());
+      settings.numberStyle.complete(const Unavailable());
       await pumpEventQueue();
       expect(c.showDaily, isTrue);
       expect(c.numberStyle, NumberStyle.plain);
