@@ -77,7 +77,7 @@ LAYERS = [
     ),
 ]
 # どの層からも使ってよい。図には描かず、ここから他のファイルへの import だけを違反として見る。
-SHARED = ["language", "date_key", "share", "links", "best_effort"]
+SHARED = ["language", "date_key", "share", "links", "best_effort", "load_result"]
 UNASSIGNED = -2  # 割り当てのないファイル（新しく足したものなど）
 
 

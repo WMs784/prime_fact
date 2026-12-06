@@ -5,6 +5,7 @@ import 'package:prime_fact/daily/daily_puzzle.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/daily/daily_stats.dart';
 import 'package:prime_fact/shared/date_key.dart';
+import 'package:prime_fact/shared/load_result.dart';
 
 /// バナーが読み込んだ、ある日の状態。表示と、タップ先の問題はこの [key] の日に揃える。
 ///
@@ -53,12 +54,11 @@ class DailyBannerController extends ChangeNotifier {
     final generation = ++_generation;
     final key = jstDateKey(now());
     _loadingKey = key;
-    DailyProgress? progress;
-    try {
-      progress = await repository.load(key);
-    } catch (_) {
-      // 読めなければ未開始として扱う。挑戦画面側でエラーを表示する
-    }
+    final progress = switch (await repository.load(key)) {
+      Loaded(:final value) => value,
+      // 読めなければ未開始として扱う。挑戦画面側で上書きするか、エラーを表示する
+      Corrupted() || Unavailable() => null,
+    };
     // 累計は付加情報なので、読めなくてもバナー自体は出す
     final stats = await loadDailyStats(repository, key, today: progress);
     if (_disposed || generation != _generation) return;

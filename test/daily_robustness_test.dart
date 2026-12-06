@@ -10,10 +10,12 @@ import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_puzzle.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/main.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:prime_fact/shared/share.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/load_result.dart';
 import 'helpers/localized_app.dart';
 import 'helpers/memory_repositories.dart';
 
@@ -30,11 +32,11 @@ class _FakeRepo extends MemoryDailyRepository {
   DailyProgress? stored;
 
   @override
-  Future<DailyProgress?> load(int dateKey) async {
+  Future<LoadResult<DailyProgress?>> load(int dateKey) async {
     loads++;
     await loadGate?.future;
-    if (failLoad) throw Exception('load');
-    return stored;
+    if (failLoad) return const Unavailable();
+    return Loaded(stored);
   }
 
   @override
@@ -50,24 +52,26 @@ class _NeverLoadRepo extends MemoryDailyRepository {
   int loads = 0;
 
   @override
-  Future<DailyProgress?> load(int dateKey) {
+  Future<LoadResult<DailyProgress?>> load(int dateKey) {
     loads++;
-    return Completer<DailyProgress?>().future;
+    return Completer<LoadResult<DailyProgress?>>().future;
   }
 }
 
 /// 1 回目の load だけ完了を保留し、2 回目以降はクリア済みを返す。
 class _SlowFirstLoadRepo extends MemoryDailyRepository {
-  final firstLoad = Completer<DailyProgress?>();
+  final firstLoad = Completer<LoadResult<DailyProgress?>>();
   int _calls = 0;
 
   @override
-  Future<DailyProgress?> load(int dateKey) {
+  Future<LoadResult<DailyProgress?>> load(int dateKey) {
     if (_calls++ == 0) return firstLoad.future;
     return Future.value(
-      DailyProgress(
-        startedAt: _day,
-        clearedAt: _day.add(const Duration(seconds: 5)),
+      Loaded(
+        DailyProgress(
+          startedAt: _day,
+          clearedAt: _day.add(const Duration(seconds: 5)),
+        ),
       ),
     );
   }
@@ -381,7 +385,10 @@ void main() {
     expect(find.text('今日の素因数分解に挑戦する'), findsOneWidget);
     expect(find.text('回答する'), findsNothing); // 新しい日の計時は始まっていない
     expect(
-      await PrefsDailyRepository(SharedPreferences.getInstance).load(20261101),
+      loaded(
+        await PrefsDailyRepository(SharedPreferences.getInstance)
+            .load(20261101),
+      ),
       isNull,
     );
   });
@@ -416,7 +423,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('今日の挑戦はクリア済み'), findsOneWidget);
 
-    repo.firstLoad.complete(null); // 古い結果が遅れて届く
+    repo.firstLoad.complete(const Loaded(null)); // 古い結果が遅れて届く
     await tester.pumpAndSettle();
     expect(find.text('今日の挑戦はクリア済み'), findsOneWidget);
   });

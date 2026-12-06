@@ -5,6 +5,7 @@ import 'package:prime_fact/daily/daily_banner_controller.dart';
 import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/shared/date_key.dart';
+import 'package:prime_fact/shared/load_result.dart';
 
 class _Repo implements DailyRepository {
   bool failLoad = false;
@@ -16,17 +17,17 @@ class _Repo implements DailyRepository {
   int loads = 0;
 
   @override
-  Future<DailyProgress?> load(int dateKey) async {
+  Future<LoadResult<DailyProgress?>> load(int dateKey) async {
     loads++;
     await gates[dateKey]?.future;
-    if (failLoad) throw Exception('load');
-    return stored[dateKey];
+    if (failLoad) return const Unavailable();
+    return Loaded(stored[dateKey]);
   }
 
   @override
-  Future<Map<int, DailyProgress>> loadAll() async {
-    if (failLoadAll) throw Exception('loadAll');
-    return Map.of(stored);
+  Future<LoadResult<Map<int, DailyProgress>>> loadAll() async {
+    if (failLoadAll) return const Unavailable();
+    return Loaded(Map.of(stored));
   }
 
   @override

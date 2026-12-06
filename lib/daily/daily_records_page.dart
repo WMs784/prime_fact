@@ -4,6 +4,7 @@ import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/daily/daily_stats.dart';
 import 'package:prime_fact/l10n/app_localizations.dart';
 import 'package:prime_fact/shared/date_key.dart';
+import 'package:prime_fact/shared/load_result.dart';
 
 /// 「今日の素因数分解」の記録画面。連続日数などの累計と、日ごとの結果を出す。
 class DailyRecordsPage extends StatefulWidget {
@@ -37,15 +38,20 @@ class _DailyRecordsPageState extends State<DailyRecordsPage> {
   }
 
   Future<void> _load() async {
-    try {
-      final records = await widget.repository.loadAll();
-      if (!mounted) return;
-      // 端末の時計を進めて残った未来の日付は出さない
-      final todayKey = jstDateKey(widget.now());
-      records.removeWhere((key, _) => key > todayKey);
-      setState(() => _records = records);
-    } catch (_) {
-      if (mounted) setState(() => _loadFailed = true);
+    final result = await widget.repository.loadAll();
+    if (!mounted) return;
+    switch (result) {
+      case Loaded(value: final records):
+        // 端末の時計を進めて残った未来の日付は出さない
+        final todayKey = jstDateKey(widget.now());
+        setState(
+          () => _records = {
+            for (final MapEntry(:key, :value) in records.entries)
+              if (key <= todayKey) key: value,
+          },
+        );
+      case Corrupted() || Unavailable():
+        setState(() => _loadFailed = true);
     }
   }
 

@@ -7,6 +7,7 @@ import 'package:prime_fact/format/number_style.dart';
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/history/history_repository.dart';
 import 'package:prime_fact/shared/best_effort.dart';
+import 'package:prime_fact/shared/load_result.dart';
 
 /// 保存された設定値。読み込みが終わる前に利用者が変えたら、その操作を優先する。
 class _Setting<T> {
@@ -22,7 +23,11 @@ class _Setting<T> {
   T get orFallback => value ?? fallback;
 
   /// 保存されていた値を反映する。すでに値があれば（読み込み前に操作されていれば）何もしない。
-  void loaded(T v) => value ??= v;
+  /// 読めなければ既定値にする（設定は付加的なので、壊れていても保存先に触れなくても続ける）。
+  void loaded(LoadResult<T> result) => value ??= switch (result) {
+    Loaded(:final value) => value,
+    Corrupted() || Unavailable() => fallback,
+  };
 }
 
 /// ホーム画面の状態。履歴と表示設定の読み込み・追加・保存を持ち、Widget には依存しない。
@@ -72,27 +77,31 @@ class HomeController extends ChangeNotifier {
     _historyLoaded = history;
     return Future.wait([
       history,
-      settingsRepository.loadShowDaily().then((v) {
+      settingsRepository.loadShowDaily().then((result) {
         // 読み込み前に切り替えられていたら、その操作を優先する
-        _showDaily.loaded(v);
+        _showDaily.loaded(result);
         _notify();
       }),
-      settingsRepository.loadNumberStyle().then((v) {
-        _numberStyle.loaded(v);
+      settingsRepository.loadNumberStyle().then((result) {
+        _numberStyle.loaded(result);
         _notify();
       }),
     ]);
   }
 
   Future<void> _loadHistory() async {
-    try {
-      final list = await historyRepository.load();
-      // 読み込み完了前に追加された履歴を失わないよう、後ろに連結する
-      _history.insertAll(0, list);
-      _notify();
-    } catch (_) {
-      // 読めなくても、この起動中の履歴は使える（保存はしない）
-      _historyLoadFailed = true;
+    switch (await historyRepository.load()) {
+      case Loaded(value: final list):
+        // 読み込み完了前に追加された履歴を失わないよう、後ろに連結する
+        _history.insertAll(0, list);
+        _notify();
+      case Corrupted():
+        // 壊れた履歴は読めないので、空から始めて上書きする
+        break;
+      case Unavailable():
+        // 読めなくても、この起動中の履歴は使える。保存済みの履歴が残っているかもしれないので、
+        // 空で上書きしないよう保存はしない
+        _historyLoadFailed = true;
     }
   }
 

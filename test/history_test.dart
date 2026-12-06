@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/history/history_repository.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/factorization.dart';
+import 'helpers/load_result.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,16 +89,16 @@ void main() {
     });
   });
 
-  group('HistoryRepository', () {
+  group('PrefsHistoryRepository', () {
+    PrefsHistoryRepository repo() =>
+        PrefsHistoryRepository(SharedPreferences.getInstance);
+
     test('load returns empty list when nothing is stored', () async {
-      expect(
-        await PrefsHistoryRepository(SharedPreferences.getInstance).load(),
-        isEmpty,
-      );
+      expect(loaded(await repo().load()), isEmpty);
     });
 
     test('save then load preserves order and content', () async {
-      final repo = PrefsHistoryRepository(SharedPreferences.getInstance);
+      final r = repo();
       final entries = [
         HistoryEntry.parse(input: '7', timestamp: DateTime.utc(2026)),
         HistoryEntry.parse(
@@ -105,24 +107,21 @@ void main() {
           timestamp: DateTime.utc(2026, 1, 2),
         ),
       ];
-      await repo.save(entries);
-      final loaded = await repo.load();
-      expect(loaded.map((e) => e.input), ['7', '8']);
-      expect(loaded.map((e) => e.factors), [null, '2^3']);
-      expect(loaded.last.timestamp, DateTime.utc(2026, 1, 2));
+      await r.save(entries);
+      final history = loaded(await r.load());
+      expect(history.map((e) => e.input), ['7', '8']);
+      expect(history.map((e) => e.factors), [null, '2^3']);
+      expect(history.last.timestamp, DateTime.utc(2026, 1, 2));
     });
 
-    test('load returns empty list for corrupted data', () async {
+    test('data that is not JSON is corrupted', () async {
       SharedPreferences.setMockInitialValues({
         'calculation_history': 'not json',
       });
-      expect(
-        await PrefsHistoryRepository(SharedPreferences.getInstance).load(),
-        isEmpty,
-      );
+      expect(await repo().load(), isA<Corrupted<List<HistoryEntry>>>());
     });
 
-    test('load treats unreadable factors as corrupted data', () async {
+    test('unreadable factors are corrupted', () async {
       SharedPreferences.setMockInitialValues({
         'calculation_history': jsonEncode([
           {
@@ -132,22 +131,14 @@ void main() {
           },
         ]),
       });
-      expect(
-        await PrefsHistoryRepository(SharedPreferences.getInstance).load(),
-        isEmpty,
+      expect(await repo().load(), isA<Corrupted<List<HistoryEntry>>>());
+    });
+
+    test('an unavailable storage is reported, not thrown', () async {
+      final r = PrefsHistoryRepository(
+        () async => throw Exception('no storage'),
       );
+      expect(await r.load(), isA<Unavailable<List<HistoryEntry>>>());
     });
   });
-
-  test(
-    'PrefsHistoryRepository.load throws when the storage is unavailable',
-    () async {
-      Future<SharedPreferences> unavailable() async =>
-          throw Exception('no storage');
-      await expectLater(
-        PrefsHistoryRepository(unavailable).load(),
-        throwsException,
-      );
-    },
-  );
 }

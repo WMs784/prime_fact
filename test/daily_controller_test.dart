@@ -3,22 +3,26 @@ import 'package:prime_fact/daily/daily_controller.dart';
 import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_puzzle.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Repo implements DailyRepository {
   bool failLoad = false;
+  bool corrupted = false;
   bool failSave = false;
   int saves = 0;
   final stored = <int, DailyProgress>{};
 
   @override
-  Future<DailyProgress?> load(int dateKey) async {
-    if (failLoad) throw Exception('load');
-    return stored[dateKey];
+  Future<LoadResult<DailyProgress?>> load(int dateKey) async {
+    if (failLoad) return const Unavailable();
+    if (corrupted) return const Corrupted();
+    return Loaded(stored[dateKey]);
   }
 
   @override
-  Future<Map<int, DailyProgress>> loadAll() async => Map.of(stored);
+  Future<LoadResult<Map<int, DailyProgress>>> loadAll() async =>
+      Loaded(Map.of(stored));
 
   @override
   Future<void> save(int dateKey, DailyProgress progress) async {
@@ -70,6 +74,28 @@ void main() {
     await c.load();
     expect(c.loadFailed, isFalse);
     expect(c.progress, isNotNull);
+  });
+
+  test('an unavailable storage does not overwrite the record', () async {
+    repo.failLoad = true;
+    final c = make();
+    addTearDown(c.dispose);
+    await c.load();
+    expect(repo.saves, 0);
+  });
+
+  test('a corrupted record starts over and is overwritten', () async {
+    repo
+      ..stored[puzzle.dateKey] = DailyProgress(startedAt: t0, wrong: 3)
+      ..corrupted = true;
+    clock = t0.add(const Duration(minutes: 5));
+    final c = make();
+    addTearDown(c.dispose);
+    await c.load();
+    expect(c.loadFailed, isFalse);
+    expect(c.progress?.startedAt, clock);
+    expect(c.progress?.wrong, 0);
+    expect(repo.saves, 1);
   });
 
   test('a wrong answer counts a miss, a correct one clears', () async {

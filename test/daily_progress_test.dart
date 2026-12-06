@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/load_result.dart';
 
 void main() {
   final start = DateTime(2026, 10, 31, 9);
@@ -54,53 +57,38 @@ void main() {
     });
   });
 
-  group('DailyRepository', () {
+  group('PrefsDailyRepository', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
+    PrefsDailyRepository repo() =>
+        PrefsDailyRepository(SharedPreferences.getInstance);
 
     test('returns null when nothing is saved', () async {
-      expect(
-        await PrefsDailyRepository(SharedPreferences.getInstance)
-            .load(20261031),
-        isNull,
-      );
+      expect(loaded(await repo().load(20261031)), isNull);
     });
 
     test('saves per date and loads back', () async {
-      final repo = PrefsDailyRepository(SharedPreferences.getInstance);
-      await repo.save(20261031, DailyProgress(startedAt: start, wrong: 2));
-      final loaded = await repo.load(20261031);
-      expect(loaded?.wrong, 2);
-      expect(loaded?.startedAt, start);
-      expect(await repo.load(20261101), isNull);
+      final r = repo();
+      await r.save(20261031, DailyProgress(startedAt: start, wrong: 2));
+      final progress = loaded(await r.load(20261031));
+      expect(progress?.wrong, 2);
+      expect(progress?.startedAt, start);
+      expect(loaded(await r.load(20261101)), isNull);
     });
 
-    test(
-      'a non-string value is treated as not started, not an error',
-      () async {
-        SharedPreferences.setMockInitialValues({'daily_20261031': 123});
-        expect(
-          await PrefsDailyRepository(SharedPreferences.getInstance)
-              .load(20261031),
-          isNull,
-        );
-      },
-    );
+    test('a non-string value is corrupted, not an error', () async {
+      SharedPreferences.setMockInitialValues({'daily_20261031': 123});
+      expect(await repo().load(20261031), isA<Corrupted<DailyProgress?>>());
+    });
 
-    test('corrupted data is treated as not started', () async {
+    test('data that is not JSON is corrupted', () async {
       SharedPreferences.setMockInitialValues({'daily_20261031': 'not json'});
-      expect(
-        await PrefsDailyRepository(SharedPreferences.getInstance)
-            .load(20261031),
-        isNull,
-      );
+      expect(await repo().load(20261031), isA<Corrupted<DailyProgress?>>());
     });
-  });
 
-  test('PrefsDailyRepository throws when the storage is unavailable', () async {
-    Future<SharedPreferences> unavailable() async =>
-        throw Exception('no storage');
-    final repo = PrefsDailyRepository(unavailable);
-    await expectLater(repo.load(20261031), throwsException);
-    await expectLater(repo.loadAll(), throwsException);
+    test('an unavailable storage is reported, not thrown', () async {
+      final r = PrefsDailyRepository(() async => throw Exception('no storage'));
+      expect(await r.load(20261031), isA<Unavailable<DailyProgress?>>());
+      expect(await r.loadAll(), isA<Unavailable<Map<int, DailyProgress>>>());
+    });
   });
 }
