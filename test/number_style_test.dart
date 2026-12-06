@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prime_fact/app/settings_repository.dart';
 import 'package:prime_fact/format/number_style.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/load_result.dart';
 
 void main() {
   test('plain leaves digits unchanged', () {
@@ -42,20 +45,27 @@ void main() {
   test('setting persists and defaults to plain', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = PrefsSettingsRepository(SharedPreferences.getInstance);
-    expect(await repo.loadNumberStyle(), NumberStyle.plain);
+    expect(loaded(await repo.loadNumberStyle()), NumberStyle.plain);
     await repo.saveNumberStyle(NumberStyle.units);
-    expect(await repo.loadNumberStyle(), NumberStyle.units);
+    expect(loaded(await repo.loadNumberStyle()), NumberStyle.units);
   });
 
-  test(
-    'settings fall back to defaults when the storage is unavailable',
-    () async {
-      Future<SharedPreferences> unavailable() async =>
-          throw Exception('no storage');
-      final repo = PrefsSettingsRepository(unavailable);
-      expect(await repo.loadShowDaily(), isTrue);
-      expect(await repo.loadNumberStyle(), NumberStyle.plain);
-      await expectLater(repo.saveShowDaily(false), throwsException);
-    },
-  );
+  test('a stored value of the wrong type is corrupted', () async {
+    SharedPreferences.setMockInitialValues({
+      'number_style': 1,
+      'show_daily_challenge': 'yes',
+    });
+    final repo = PrefsSettingsRepository(SharedPreferences.getInstance);
+    expect(await repo.loadNumberStyle(), isA<Corrupted<NumberStyle>>());
+    expect(await repo.loadShowDaily(), isA<Corrupted<bool>>());
+  });
+
+  test('an unavailable storage is reported, not thrown', () async {
+    final repo = PrefsSettingsRepository(
+      () async => throw Exception('no storage'),
+    );
+    expect(await repo.loadShowDaily(), isA<Unavailable<bool>>());
+    expect(await repo.loadNumberStyle(), isA<Unavailable<NumberStyle>>());
+    await expectLater(repo.saveShowDaily(false), throwsException);
+  });
 }

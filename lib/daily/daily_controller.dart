@@ -4,6 +4,7 @@ import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_puzzle.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/daily/daily_stats.dart';
+import 'package:prime_fact/shared/load_result.dart';
 
 /// [DailyController.submit] の結果。
 enum DailySubmitOutcome {
@@ -56,12 +57,24 @@ class DailyController extends ChangeNotifier {
   }
 
   /// 保存した記録を読む。なければ今を開始時刻として保存する。
+  ///
+  /// 壊れた記録は未開始として上書きする（クリアの記録は失われるが、どのみち読めない）。
+  /// 保存先に触れなければ [loadFailed] にする（残っているかもしれない記録を上書きしない）。
   Future<void> load() async {
     _loadFailed = false;
     notifyListeners();
+    final key = puzzle.dateKey;
+    final DailyProgress? saved;
+    switch (await repository.load(key)) {
+      case Loaded(:final value):
+        saved = value;
+      case Corrupted():
+        saved = null;
+      case Unavailable():
+        _failLoad();
+        return;
+    }
     try {
-      final key = puzzle.dateKey;
-      final saved = await repository.load(key);
       final progress = saved ?? DailyProgress(startedAt: now());
       if (saved == null) await repository.save(key, progress);
       if (_disposed) return;
@@ -69,10 +82,14 @@ class DailyController extends ChangeNotifier {
       notifyListeners();
       if (progress.isCleared) await _loadStreak(progress);
     } catch (_) {
-      if (_disposed) return;
-      _loadFailed = true;
-      notifyListeners();
+      _failLoad();
     }
+  }
+
+  void _failLoad() {
+    if (_disposed) return;
+    _loadFailed = true;
+    notifyListeners();
   }
 
   Future<void> _loadStreak(DailyProgress cleared) async {

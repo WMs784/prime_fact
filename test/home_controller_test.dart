@@ -6,17 +6,18 @@ import 'package:prime_fact/app/settings_repository.dart';
 import 'package:prime_fact/format/number_style.dart';
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/history/history_repository.dart';
+import 'package:prime_fact/shared/load_result.dart';
 
 import 'helpers/factorization.dart';
 
 class _History implements HistoryRepository {
   new(this.onLoad);
-  final Future<List<HistoryEntry>> Function() onLoad;
+  final Future<LoadResult<List<HistoryEntry>>> Function() onLoad;
   bool failSave = false;
   final saved = <List<String>>[];
 
   @override
-  Future<List<HistoryEntry>> load() => onLoad();
+  Future<LoadResult<List<HistoryEntry>>> load() => onLoad();
 
   @override
   Future<void> save(List<HistoryEntry> history) async {
@@ -26,17 +27,17 @@ class _History implements HistoryRepository {
 }
 
 class _Settings implements SettingsRepository {
-  final showDaily = Completer<bool>();
-  final numberStyle = Completer<NumberStyle>();
+  final showDaily = Completer<LoadResult<bool>>();
+  final numberStyle = Completer<LoadResult<NumberStyle>>();
   bool failSave = false;
   final savedShowDaily = <bool>[];
   final savedStyles = <NumberStyle>[];
 
   @override
-  Future<bool> loadShowDaily() => showDaily.future;
+  Future<LoadResult<bool>> loadShowDaily() => showDaily.future;
 
   @override
-  Future<NumberStyle> loadNumberStyle() => numberStyle.future;
+  Future<LoadResult<NumberStyle>> loadNumberStyle() => numberStyle.future;
 
   @override
   Future<void> saveShowDaily(bool value) async {
@@ -73,7 +74,7 @@ void main() {
 
   group('history', () {
     test('loads the saved history', () async {
-      final c = make(_History(() async => [_entry('7')]));
+      final c = make(_History(() async => Loaded([_entry('7')])));
       unawaited(c.load());
       await pumpEventQueue();
       expect(c.history.map((e) => e.input), ['7']);
@@ -82,7 +83,7 @@ void main() {
     test(
       'an entry added before loading is kept after the saved ones',
       () async {
-        final loading = Completer<List<HistoryEntry>>();
+        final loading = Completer<LoadResult<List<HistoryEntry>>>();
         final repo = _History(() => loading.future);
         final c = make(repo);
         unawaited(c.load());
@@ -93,7 +94,7 @@ void main() {
         expect(repo.saved, isEmpty);
         expect(c.history.map((e) => e.input), ['0']);
 
-        loading.complete([_entry('7')]);
+        loading.complete(Loaded([_entry('7')]));
         await adding;
         expect(c.history.map((e) => e.input), ['7', '0']);
         expect(repo.saved.last, ['7', '0']);
@@ -101,7 +102,7 @@ void main() {
     );
 
     test('is not saved when loading it failed', () async {
-      final repo = _History(() => Future.error(StateError('unavailable')));
+      final repo = _History(() async => Unavailable(StateError('unavailable')));
       final c = make(repo);
       unawaited(c.load());
       await c.addHistory(fact('0'));
@@ -109,8 +110,19 @@ void main() {
       expect(repo.saved, isEmpty);
     });
 
+    test('a corrupted history is overwritten', () async {
+      final repo = _History(() async => const Corrupted());
+      final c = make(repo);
+      unawaited(c.load());
+      await c.addHistory(fact('0'));
+      expect(c.history.map((e) => e.input), ['0']);
+      expect(repo.saved, [
+        ['0'],
+      ]);
+    });
+
     test('a failed save keeps the entry', () async {
-      final repo = _History(() async => [])..failSave = true;
+      final repo = _History(() async => const Loaded([]))..failSave = true;
       final c = make(repo);
       unawaited(c.load());
       await c.addHistory(fact('0'));
@@ -118,7 +130,7 @@ void main() {
     });
 
     test('records the result with the time from now', () async {
-      final repo = _History(() async => []);
+      final repo = _History(() async => const Loaded([]));
       final c = make(repo);
       unawaited(c.load());
       await c.addHistory(fact('12', '2^2x3'));
@@ -134,7 +146,7 @@ void main() {
     });
 
     test('cannot be changed from outside', () async {
-      final c = make(_History(() async => []));
+      final c = make(_History(() async => const Loaded([])));
       unawaited(c.load());
       expect(() => c.history.add(_entry('1')), throwsUnsupportedError);
     });
@@ -142,34 +154,54 @@ void main() {
 
   group('settings', () {
     test('showDaily is null until loaded, then the saved value', () async {
-      final c = make(_History(() async => []));
+      final c = make(_History(() async => const Loaded([])));
       unawaited(c.load());
       expect(c.showDaily, isNull);
       expect(c.showDailyOrDefault, isTrue);
 
-      settings.showDaily.complete(false);
+      settings.showDaily.complete(const Loaded(false));
       await pumpEventQueue();
       expect(c.showDaily, isFalse);
       expect(c.showDailyOrDefault, isFalse);
     });
 
     test('numberStyle is plain until loaded, then the saved value', () async {
-      final c = make(_History(() async => []));
+      final c = make(_History(() async => const Loaded([])));
       unawaited(c.load());
       expect(c.numberStyle, NumberStyle.plain);
-      settings.numberStyle.complete(NumberStyle.comma);
+      settings.numberStyle.complete(const Loaded(NumberStyle.comma));
       await pumpEventQueue();
       expect(c.numberStyle, NumberStyle.comma);
     });
 
+    test('a corrupted setting falls back to the default', () async {
+      final c = make(_History(() async => const Loaded([])));
+      unawaited(c.load());
+      settings.showDaily.complete(const Corrupted());
+      settings.numberStyle.complete(const Corrupted());
+      await pumpEventQueue();
+      expect(c.showDaily, isTrue);
+      expect(c.numberStyle, NumberStyle.plain);
+    });
+
+    test('an unavailable setting falls back to the default', () async {
+      final c = make(_History(() async => const Loaded([])));
+      unawaited(c.load());
+      settings.showDaily.complete(Unavailable(Exception('storage')));
+      settings.numberStyle.complete(Unavailable(Exception('storage')));
+      await pumpEventQueue();
+      expect(c.showDaily, isTrue);
+      expect(c.numberStyle, NumberStyle.plain);
+    });
+
     test('a change before loading finishes is not overwritten', () async {
-      final c = make(_History(() async => []));
+      final c = make(_History(() async => const Loaded([])));
       unawaited(c.load());
       await c.setShowDaily(false);
       await c.setNumberStyle(NumberStyle.apostrophe);
 
-      settings.showDaily.complete(true);
-      settings.numberStyle.complete(NumberStyle.comma);
+      settings.showDaily.complete(const Loaded(true));
+      settings.numberStyle.complete(const Loaded(NumberStyle.comma));
       await pumpEventQueue();
       expect(c.showDaily, isFalse);
       expect(c.numberStyle, NumberStyle.apostrophe);
@@ -179,7 +211,7 @@ void main() {
 
     test('a failed save keeps the change', () async {
       settings.failSave = true;
-      final c = make(_History(() async => []));
+      final c = make(_History(() async => const Loaded([])));
       unawaited(c.load());
       await c.setShowDaily(false);
       await c.setNumberStyle(NumberStyle.comma);
@@ -189,7 +221,7 @@ void main() {
   });
 
   test('stays silent after dispose', () async {
-    final loading = Completer<List<HistoryEntry>>();
+    final loading = Completer<LoadResult<List<HistoryEntry>>>();
     final c = HomeController(
       historyRepository: _History(() => loading.future),
       settingsRepository: settings,
@@ -199,9 +231,9 @@ void main() {
     c.addListener(() => notified++);
     final pending = c.load();
     c.dispose();
-    loading.complete([_entry('7')]);
-    settings.showDaily.complete(true);
-    settings.numberStyle.complete(NumberStyle.plain);
+    loading.complete(Loaded([_entry('7')]));
+    settings.showDaily.complete(const Loaded(true));
+    settings.numberStyle.complete(const Loaded(NumberStyle.plain));
     await pending;
     expect(notified, 0);
   });

@@ -1,15 +1,16 @@
 import 'package:prime_fact/format/number_style.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// アプリの表示設定の保存先。
+/// アプリの表示設定の保存先。`load*` は例外を投げない。
 abstract interface class SettingsRepository {
-  /// ホームに「今日の素因数分解」を表示するか。未設定・読み込み失敗時は表示する。
-  Future<bool> loadShowDaily();
+  /// ホームに「今日の素因数分解」を表示するか。未設定なら表示する（`Loaded(true)`）。
+  Future<LoadResult<bool>> loadShowDaily();
 
   Future<void> saveShowDaily(bool value);
 
-  /// 数の表示形式。未設定・読み込み失敗時は [NumberStyle.plain]。
-  Future<NumberStyle> loadNumberStyle();
+  /// 数の表示形式。未設定・知らない形式なら [NumberStyle.plain]。
+  Future<LoadResult<NumberStyle>> loadNumberStyle();
 
   Future<void> saveNumberStyle(NumberStyle style);
 }
@@ -24,15 +25,24 @@ class PrefsSettingsRepository implements SettingsRepository {
   static const _showDailyKey = 'show_daily_challenge';
   static const _numberStyleKey = 'number_style';
 
-  @override
-  Future<bool> loadShowDaily() async {
+  /// 保存先を開き、[read] で値を読む。[read] の失敗（型の違う値など）は [Corrupted]。
+  Future<LoadResult<T>> _load<T>(T Function(SharedPreferences) read) async {
+    final SharedPreferences prefs;
     try {
-      final prefs = await _prefs();
-      return prefs.getBool(_showDailyKey) ?? true;
+      prefs = await _prefs();
+    } catch (e) {
+      return Unavailable(e);
+    }
+    try {
+      return Loaded(read(prefs));
     } catch (_) {
-      return true;
+      return const Corrupted();
     }
   }
+
+  @override
+  Future<LoadResult<bool>> loadShowDaily() =>
+      _load((prefs) => prefs.getBool(_showDailyKey) ?? true);
 
   @override
   Future<void> saveShowDaily(bool value) async {
@@ -41,14 +51,8 @@ class PrefsSettingsRepository implements SettingsRepository {
   }
 
   @override
-  Future<NumberStyle> loadNumberStyle() async {
-    try {
-      final prefs = await _prefs();
-      return NumberStyle.fromName(prefs.getString(_numberStyleKey));
-    } catch (_) {
-      return NumberStyle.plain;
-    }
-  }
+  Future<LoadResult<NumberStyle>> loadNumberStyle() =>
+      _load((prefs) => NumberStyle.fromName(prefs.getString(_numberStyleKey)));
 
   @override
   Future<void> saveNumberStyle(NumberStyle style) async {

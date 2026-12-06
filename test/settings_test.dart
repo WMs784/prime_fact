@@ -6,8 +6,10 @@ import 'package:prime_fact/app/app_dependencies.dart';
 import 'package:prime_fact/app/home_page.dart';
 import 'package:prime_fact/app/settings_repository.dart';
 import 'package:prime_fact/main.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/load_result.dart';
 import 'helpers/localized_app.dart';
 import 'helpers/memory_repositories.dart';
 
@@ -21,9 +23,9 @@ void main() {
 
   test('showDaily defaults to true and persists', () async {
     final repo = PrefsSettingsRepository(SharedPreferences.getInstance);
-    expect(await repo.loadShowDaily(), isTrue);
+    expect(loaded(await repo.loadShowDaily()), isTrue);
     await repo.saveShowDaily(false);
-    expect(await repo.loadShowDaily(), isFalse);
+    expect(loaded(await repo.loadShowDaily()), isFalse);
   });
 
   testWidgets('drawer switch hides and shows the daily banner', (tester) async {
@@ -49,8 +51,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('今日の素因数分解に挑戦する'), findsNothing);
     expect(
-      await PrefsSettingsRepository(SharedPreferences.getInstance)
-          .loadShowDaily(),
+      loaded(
+        await PrefsSettingsRepository(SharedPreferences.getInstance)
+            .loadShowDaily(),
+      ),
       isFalse,
     );
 
@@ -119,7 +123,7 @@ void main() {
     await openDrawer(tester);
     await tester.tap(find.byType(SwitchListTile));
     await tester.pump();
-    repo.loaded.complete(true);
+    repo.loaded.complete(const Loaded(true));
     await tester.pumpAndSettle();
     expect(
       tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
@@ -134,10 +138,10 @@ class _FailingSettings extends MemorySettingsRepository {
 }
 
 class _SlowSettings extends MemorySettingsRepository {
-  final loaded = Completer<bool>();
+  final loaded = Completer<LoadResult<bool>>();
 
   @override
-  Future<bool> loadShowDaily() => loaded.future;
+  Future<LoadResult<bool>> loadShowDaily() => loaded.future;
 
   @override
   Future<void> saveShowDaily(bool value) async {}

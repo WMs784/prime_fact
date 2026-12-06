@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:prime_fact/history/history_entry.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 計算の履歴の保存先。
 abstract interface class HistoryRepository {
-  /// 保存済みの履歴を読む。保存データが壊れている場合は空にする（上書きしてよい）。
-  /// ストレージ自体にアクセスできない場合は例外を投げる（呼び出し側は上書き保存を控えること）。
-  Future<List<HistoryEntry>> load();
+  /// 保存済みの履歴（古い順）。何も保存されていなければ空。例外は投げない。
+  Future<LoadResult<List<HistoryEntry>>> load();
 
   Future<void> save(List<HistoryEntry> history);
 }
@@ -22,17 +22,24 @@ class PrefsHistoryRepository implements HistoryRepository {
   static const _key = 'calculation_history';
 
   @override
-  Future<List<HistoryEntry>> load() async {
-    final prefs = await _prefs();
+  Future<LoadResult<List<HistoryEntry>>> load() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await _prefs();
+    } catch (e) {
+      return Unavailable(e);
+    }
     try {
       final raw = prefs.getString(_key);
-      if (raw == null) return [];
+      if (raw == null) return const Loaded([]);
       final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((e) => HistoryEntry.fromJson(e as Map<String, dynamic>))
-          .toList();
+      return Loaded(
+        list
+            .map((e) => HistoryEntry.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
     } catch (_) {
-      return [];
+      return const Corrupted();
     }
   }
 

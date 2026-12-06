@@ -1,6 +1,7 @@
 import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/shared/date_key.dart';
+import 'package:prime_fact/shared/load_result.dart';
 
 /// 「今日の素因数分解」の累計成績。出題日（JST の `yyyyMMdd`）ごとの記録から求める。
 class DailyStats {
@@ -107,11 +108,10 @@ Future<DailyStats?> loadDailyStats(
   int todayKey, {
   DailyProgress? today,
 }) async {
-  try {
-    final records = await repository.loadAll();
-    if (today != null) records[todayKey] = today;
-    return DailyStats.compute(records, todayKey);
-  } catch (_) {
-    return null;
+  switch (await repository.loadAll()) {
+    case Loaded(value: final records):
+      return DailyStats.compute({...records, todayKey: ?today}, todayKey);
+    case Corrupted() || Unavailable():
+      return null;
   }
 }

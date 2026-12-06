@@ -12,6 +12,7 @@ import 'package:prime_fact/calculator/judge.dart'
 import 'package:prime_fact/history/history_entry.dart';
 import 'package:prime_fact/history/history_repository.dart';
 import 'package:prime_fact/main.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:prime_fact/shared/share.dart' show ShareOutcome;
 
 import 'helpers/factorization.dart';
@@ -89,7 +90,7 @@ void main() {
   testWidgets('A calculation made before history loads keeps stored history', (
     tester,
   ) async {
-    final loading = Completer<List<HistoryEntry>>();
+    final loading = Completer<LoadResult<List<HistoryEntry>>>();
     final repo = _FakeHistoryRepository(() => loading.future);
     _setLocale(tester, const Locale('en'));
     await tester.pumpWidget(
@@ -106,9 +107,9 @@ void main() {
     // 読み込みが終わるまでは保存しない
     expect(repo.saved, isEmpty);
 
-    loading.complete([
-      HistoryEntry.parse(input: '7', timestamp: DateTime.utc(2026)),
-    ]);
+    loading.complete(
+      Loaded([HistoryEntry.parse(input: '7', timestamp: DateTime.utc(2026))]),
+    );
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -120,7 +121,7 @@ void main() {
   testWidgets('History records the time from the injected clock', (
     tester,
   ) async {
-    final repo = _FakeHistoryRepository(() async => []);
+    final repo = _FakeHistoryRepository(() async => const Loaded([]));
     final t0 = DateTime(2026, 11, 21, 9, 30);
     _setLocale(tester, const Locale('en'));
     await tester.pumpWidget(
@@ -144,7 +145,7 @@ void main() {
 
   testWidgets('History is not saved when loading it failed', (tester) async {
     final repo = _FakeHistoryRepository(
-      () => Future.error(StateError('storage unavailable')),
+      () async => Unavailable(StateError('storage unavailable')),
     );
     _setLocale(tester, const Locale('en'));
     await tester.pumpWidget(
@@ -168,7 +169,7 @@ void main() {
       'Cancelling a calculation keeps the previous result and saves no history'
       '${ignoresCancel ? ' (even if the calculator still returns a result)' : ''}',
       (tester) async {
-        final repo = _FakeHistoryRepository(() async => []);
+        final repo = _FakeHistoryRepository(() async => const Loaded([]));
         _setLocale(tester, const Locale('en'));
         final done = Completer<Factorization>();
         CancelToken? token;
@@ -236,7 +237,7 @@ void main() {
   testWidgets('A failed calculation shows an error and re-enables the button', (
     tester,
   ) async {
-    final repo = _FakeHistoryRepository(() async => []);
+    final repo = _FakeHistoryRepository(() async => const Loaded([]));
     _setLocale(tester, const Locale('en'));
     await tester.pumpWidget(
       PrimeFactApp(
@@ -626,11 +627,11 @@ void _setLocale(WidgetTester tester, Locale locale) {
 
 class _FakeHistoryRepository implements HistoryRepository {
   new(this._load);
-  final Future<List<HistoryEntry>> Function() _load;
+  final Future<LoadResult<List<HistoryEntry>>> Function() _load;
   final saved = <List<HistoryEntry>>[];
 
   @override
-  Future<List<HistoryEntry>> load() => _load();
+  Future<LoadResult<List<HistoryEntry>>> load() => _load();
 
   @override
   Future<void> save(List<HistoryEntry> history) async {

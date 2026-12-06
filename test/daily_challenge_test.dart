@@ -12,6 +12,8 @@ import 'package:prime_fact/shared/links.dart';
 import 'package:prime_fact/shared/share.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/load_result.dart';
+
 final _day = DateTime.utc(2026, 10, 31, 3); // 12:00 JST
 final _puzzle = DailyPuzzle.forDate(_day);
 
@@ -87,7 +89,7 @@ void main() {
 
     final saved = await PrefsDailyRepository(SharedPreferences.getInstance)
         .load(20261031);
-    expect(saved?.wrong, 3);
+    expect(loaded(saved)?.wrong, 3);
   });
 
   testWidgets('empty answer is not a miss', (tester) async {

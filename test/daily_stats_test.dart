@@ -7,8 +7,10 @@ import 'package:prime_fact/daily/daily_records_page.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/daily/daily_stats.dart';
 import 'package:prime_fact/main.dart';
+import 'package:prime_fact/shared/load_result.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/load_result.dart';
 import 'helpers/localized_app.dart';
 import 'helpers/memory_repositories.dart';
 
@@ -139,7 +141,7 @@ void main() {
       });
       final repo = PrefsDailyRepository(SharedPreferences.getInstance);
       await repo.save(20261102, _cleared());
-      final all = await repo.loadAll();
+      final all = loaded(await repo.loadAll());
       expect(all.keys.toSet(), {20261030, 20261102});
       expect(all[20261030]!.wrong, 1);
       expect(all[20261102]!.isCleared, isTrue);
@@ -326,11 +328,11 @@ class _FailOnceRepo extends MemoryDailyRepository {
   bool _failed = false;
 
   @override
-  Future<Map<int, DailyProgress>> loadAll() async {
+  Future<LoadResult<Map<int, DailyProgress>>> loadAll() async {
     if (!_failed) {
       _failed = true;
-      throw Exception('load');
+      return Unavailable(Exception('load'));
     }
-    return {};
+    return const Loaded({});
   }
 }
