@@ -1,0 +1,123 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:prime_fact/app/settings_controller.dart';
+import 'package:prime_fact/app/settings_repository.dart';
+import 'package:prime_fact/format/number_style.dart';
+import 'package:prime_fact/shared/load_result.dart';
+
+class _Settings implements SettingsRepository {
+  final showDaily = Completer<LoadResult<bool>>();
+  final numberStyle = Completer<LoadResult<NumberStyle>>();
+  bool failSave = false;
+  final savedShowDaily = <bool>[];
+  final savedStyles = <NumberStyle>[];
+
+  @override
+  Future<LoadResult<bool>> loadShowDaily() => showDaily.future;
+
+  @override
+  Future<LoadResult<NumberStyle>> loadNumberStyle() => numberStyle.future;
+
+  @override
+  Future<void> saveShowDaily(bool value) async {
+    if (failSave) throw Exception('save');
+    savedShowDaily.add(value);
+  }
+
+  @override
+  Future<void> saveNumberStyle(NumberStyle style) async {
+    if (failSave) throw Exception('save');
+    savedStyles.add(style);
+  }
+}
+
+void main() {
+  late _Settings settings;
+
+  SettingsController make() {
+    final c = SettingsController(repository: settings);
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  setUp(() => settings = _Settings());
+
+  test('showDaily is null until loaded, then the saved value', () async {
+    final c = make();
+    unawaited(c.load());
+    expect(c.showDaily, isNull);
+    expect(c.showDailyOrDefault, isTrue);
+
+    settings.showDaily.complete(const Loaded(false));
+    await pumpEventQueue();
+    expect(c.showDaily, isFalse);
+    expect(c.showDailyOrDefault, isFalse);
+  });
+
+  test('numberStyle is plain until loaded, then the saved value', () async {
+    final c = make();
+    unawaited(c.load());
+    expect(c.numberStyle, NumberStyle.plain);
+    settings.numberStyle.complete(const Loaded(NumberStyle.comma));
+    await pumpEventQueue();
+    expect(c.numberStyle, NumberStyle.comma);
+  });
+
+  test('a corrupted setting falls back to the default', () async {
+    final c = make();
+    unawaited(c.load());
+    settings.showDaily.complete(const Corrupted());
+    settings.numberStyle.complete(const Corrupted());
+    await pumpEventQueue();
+    expect(c.showDaily, isTrue);
+    expect(c.numberStyle, NumberStyle.plain);
+  });
+
+  test('an unavailable setting falls back to the default', () async {
+    final c = make();
+    unawaited(c.load());
+    settings.showDaily.complete(const Unavailable());
+    settings.numberStyle.complete(const Unavailable());
+    await pumpEventQueue();
+    expect(c.showDaily, isTrue);
+    expect(c.numberStyle, NumberStyle.plain);
+  });
+
+  test('a change before loading finishes is not overwritten', () async {
+    final c = make();
+    unawaited(c.load());
+    await c.setShowDaily(false);
+    await c.setNumberStyle(NumberStyle.apostrophe);
+
+    settings.showDaily.complete(const Loaded(true));
+    settings.numberStyle.complete(const Loaded(NumberStyle.comma));
+    await pumpEventQueue();
+    expect(c.showDaily, isFalse);
+    expect(c.numberStyle, NumberStyle.apostrophe);
+    expect(settings.savedShowDaily, [false]);
+    expect(settings.savedStyles, [NumberStyle.apostrophe]);
+  });
+
+  test('a failed save keeps the change', () async {
+    settings.failSave = true;
+    final c = make();
+    unawaited(c.load());
+    await c.setShowDaily(false);
+    await c.setNumberStyle(NumberStyle.comma);
+    expect(c.showDaily, isFalse);
+    expect(c.numberStyle, NumberStyle.comma);
+  });
+
+  test('stays silent after dispose', () async {
+    final c = SettingsController(repository: settings);
+    var notified = 0;
+    c.addListener(() => notified++);
+    final pending = c.load();
+    c.dispose();
+    settings.showDaily.complete(const Loaded(true));
+    settings.numberStyle.complete(const Loaded(NumberStyle.plain));
+    await pending;
+    expect(notified, 0);
+  });
+}

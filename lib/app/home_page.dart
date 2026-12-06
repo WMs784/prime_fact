@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:prime_fact/app/app_dependencies.dart';
 import 'package:prime_fact/app/app_drawer.dart';
-import 'package:prime_fact/app/home_controller.dart';
+import 'package:prime_fact/app/settings_controller.dart';
 import 'package:prime_fact/calculator/calculator_form.dart';
 import 'package:prime_fact/daily/daily_banner.dart';
+import 'package:prime_fact/history/history_controller.dart';
 import 'package:prime_fact/l10n/app_localizations.dart';
 
 class HomePage extends StatefulWidget {
@@ -20,27 +21,34 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final AppDependencies _deps = widget.dependencies;
-  late final HomeController _home = HomeController(
-    historyRepository: _deps.historyRepository,
-    settingsRepository: _deps.settingsRepository,
+  late final HistoryController _history = HistoryController(
+    repository: _deps.historyRepository,
     now: _deps.now,
   );
+  late final SettingsController _settings = SettingsController(
+    repository: _deps.settingsRepository,
+  );
+
+  /// どちらが変わっても画面を作り直す（build のたびに作ると購読し直しになるので、1 つを使い回す）。
+  late final Listenable _state = Listenable.merge([_history, _settings]);
 
   @override
   void initState() {
     super.initState();
-    unawaited(_home.load());
+    unawaited(_history.load());
+    unawaited(_settings.load());
   }
 
   @override
   void dispose() {
-    _home.dispose();
+    _history.dispose();
+    _settings.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _home,
+    listenable: _state,
     builder: (context, _) => _scaffold(context),
   );
 
@@ -49,11 +57,11 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(title: Text(loc.title)),
       drawer: AppDrawer(
-        history: _home.history,
-        showDaily: _home.showDailyOrDefault,
-        onShowDailyChanged: _home.setShowDaily,
-        numberStyle: _home.numberStyle,
-        onNumberStyleChanged: _home.setNumberStyle,
+        history: _history.history,
+        showDaily: _settings.showDailyOrDefault,
+        onShowDailyChanged: _settings.setShowDaily,
+        numberStyle: _settings.numberStyle,
+        onNumberStyleChanged: _settings.setNumberStyle,
         openUrl: _deps.openUrl,
       ),
       // AppBar がステータスバー側のインセットを処理するため、本文は上以外を保護する
@@ -61,7 +69,7 @@ class _HomePageState extends State<HomePage> {
         top: false,
         child: Column(
           children: [
-            if (_home.showDaily ?? false)
+            if (_settings.showDaily ?? false)
               DailyBanner(
                 repository: _deps.dailyRepository,
                 now: _deps.now,
@@ -75,8 +83,8 @@ class _HomePageState extends State<HomePage> {
                   child: CalculatorForm(
                     calculator: _deps.calculator,
                     share: _deps.share,
-                    onCalculated: _home.addHistory,
-                    numberStyle: _home.numberStyle,
+                    onCalculated: _history.add,
+                    numberStyle: _settings.numberStyle,
                   ),
                 ),
               ),

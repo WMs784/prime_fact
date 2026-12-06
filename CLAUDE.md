@@ -120,12 +120,13 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 ### Core Structure
 - **フォルダ構成**: `lib/` は機能ごとに分ける。`app/`（ホーム・ドロワー・設定・`AppDependencies`）、`calculator/`（計算機・`judge`・`trivia`・計算結果の表示文と読み上げ）、`daily/`（今日の素因数分解）、`history/`（履歴）、`format/`（数の表示形式）、`shared/`（どこからでも使う小さな部品）。入口の `main.dart` だけが直下。層の割り当て（`tool/deps/build.py` の `LAYERS` / `SHARED`）はファイル名で書くので、フォルダに関係なく同じ。新しいファイルは機能の近くに置き、`LAYERS` / `SHARED` にも書き足す
 - **`lib/main.dart`**: Main app entry point with MaterialApp setup, theme configuration, and localization delegates (`PrimeFactApp`)
-- **`lib/app/app_dependencies.dart`**: 時計・保存先（Repository）・計算・共有・URL の差し替え口を `AppDependencies` にまとめる（Widget に依存しない純粋な Dart）。`PrimeFactApp(dependencies: ...)` が組み立てて（省くと本番の実装。本番の実装を選ぶのはここだけ）`HomePage(dependencies:)` に渡し、`HomePage` が必要なものを子の Widget に引数で渡す（`AppDrawer(openUrl)`、`DailyBanner(repository, now, share)` → `DailyPage(onShare)`、`CalculatorForm(calculator, share)`、`HomeController(now)`）。依存を読んでよいのは入口の層（`main` と `HomePage`）だけで、画面や部品は `AppScope` のようなものから自分で取らず、引数で受け取る。テストで差し替える入口はここだけ（`DailyPage` を含め、`shareText` などの本番の実装に直結する既定値は持たない）
+- **`lib/app/app_dependencies.dart`**: 時計・保存先（Repository）・計算・共有・URL の差し替え口を `AppDependencies` にまとめる（Widget に依存しない純粋な Dart）。`PrimeFactApp(dependencies: ...)` が組み立てて（省くと本番の実装。本番の実装を選ぶのはここだけ）`HomePage(dependencies:)` に渡し、`HomePage` が必要なものを子の Widget に引数で渡す（`AppDrawer(openUrl)`、`DailyBanner(repository, now, share)` → `DailyPage(onShare)`、`CalculatorForm(calculator, share)`、`HistoryController(now)`）。依存を読んでよいのは入口の層（`main` と `HomePage`）だけで、画面や部品は `AppScope` のようなものから自分で取らず、引数で受け取る。テストで差し替える入口はここだけ（`DailyPage` を含め、`shareText` などの本番の実装に直結する既定値は持たない）
 - **Repository**: `HistoryRepository` / `DailyRepository` / `SettingsRepository` は `abstract interface class`。`shared_preferences` の実装は `Prefs*Repository`（同じファイル）で、保存先の取り方（`Future<SharedPreferences> Function()`、本番は `SharedPreferences.getInstance`）をコンストラクタで受け取る。`Prefs*Repository` を組み立てるのは `AppDependencies` だけ。保存先を替えるときは、インターフェースの別の実装を作って `AppDependencies` で差し替える。テストのフェイクは `implements` するか、`test/helpers/memory_repositories.dart` のメモリ実装を継承して必要なメソッドだけ上書きする。`load*` は例外を投げず `LoadResult` を返す（下の `load_result.dart`）
 - **`lib/calculator/calculator.dart`**: `Calculator` 型（`BigInt` → `Factorization`）と `defaultCalculator`（Web は `factorizeAsync`、それ以外は別 Isolate の `factorizeInIsolate`）
-- **`lib/calculator/calculator_controller.dart`**: 計算機の状態（`CalculatorController`、`ChangeNotifier`）。計算中か・結果欄の内容（`CalculatedOutput`（`Factorization` と `Trivia`）/ `FailedOutput`。文言は持たず、表示するときの言語で組み立てる）を持ち、計算の実行・中止・結果欄の消去をする。`calculate` は成功したときだけ結果の `Factorization` を返す（失敗・中止・破棄後は null、中止では直前の結果を残す）。履歴に残すのは呼び出し側（`CalculatorForm.onCalculated` → `HomeController.addHistory`）で、計算機は履歴を知らない。Widget に依存しない
-- **`lib/app/home_page.dart`**: ホーム画面（`HomePage`）。`AppDependencies` から依存を読み、ドロワー・バナー・計算機を並べる
-- **`lib/app/home_controller.dart`**: ホーム画面の状態（`HomeController`、`ChangeNotifier`）。履歴と表示設定の読み込み・追加・保存を持ち、Widget に依存しない。`addHistory(Factorization)` が渡された `now` の時刻で `HistoryEntry` を作る。読み込み前に追加した履歴は読み込んだ履歴の後ろに続け、読み込み前に変えた設定はその操作を優先する。履歴を読めなかったら保存しない（保存済みの履歴を空で上書きしないため）。保存の失敗は `bestEffort` で握りつぶす
+- **`lib/calculator/calculator_controller.dart`**: 計算機の状態（`CalculatorController`、`ChangeNotifier`）。計算中か・結果欄の内容（`CalculatedOutput`（`Factorization` と `Trivia`）/ `FailedOutput`。文言は持たず、表示するときの言語で組み立てる）を持ち、計算の実行・中止・結果欄の消去をする。`calculate` は成功したときだけ結果の `Factorization` を返す（失敗・中止・破棄後は null、中止では直前の結果を残す）。履歴に残すのは呼び出し側（`CalculatorForm.onCalculated` → `HistoryController.add`）で、計算機は履歴を知らない。Widget に依存しない
+- **`lib/app/home_page.dart`**: ホーム画面（`HomePage`）。`AppDependencies` から依存を読み、`HistoryController` と `SettingsController` を作って、ドロワー・バナー・計算機を並べる
+- **`lib/history/history_controller.dart`**: 履歴の状態（`HistoryController`、`ChangeNotifier`）。読み込み・追加・保存を持ち、Widget に依存しない。`add(Factorization)` が渡された `now` の時刻で `HistoryEntry` を作る。読み込み前に追加した履歴は読み込んだ履歴の後ろに続ける。保存先に触れなかったら保存しない（保存済みの履歴を空で上書きしないため）。保存の失敗は `bestEffort` で握りつぶす
+- **`lib/app/settings_controller.dart`**: 表示設定の状態（`SettingsController`、`ChangeNotifier`）。「今日の素因数分解」バナーの表示と数の表示形式の読み込み・変更・保存を持ち、Widget に依存しない。読み込み前に変えた設定はその操作を優先し、読めなければ既定値にする。保存の失敗は `bestEffort` で握りつぶす
 - **`lib/app/app_drawer.dart`**: ドロワー（`AppDrawer`、状態を持たない）。履歴・バナーの表示切替・数の表示形式・アプリ情報のリンク
 - **`lib/calculator/calculator_form.dart`**: 計算機の入力・結果表示（`CalculatorForm`）
 - **`lib/calculator/judge.dart`**: Core business logic (Miller-Rabin primality test, Pollard-Brent factorization on `BigInt`; アルゴリズム本体は `yield` で区切れる `sync*`。`factorizeSync(BigInt)` は最後まで同期で回す版（テスト・isolate 用）、`factorizeAsync(n, CancelToken)` は約 50ms ごとにイベントループへ制御を返す版で、Web ではこれをメインスレッドで使う（Web には Isolate がなく `compute` だと画面が固まるため。速度は同期版と同程度）。Web 以外は `lib/calculator/judge_isolate.dart` の `factorizeInIsolate` で別 Isolate に出す（メインスレッドで区切ると 1 フレーム 16.7ms を超えて描画が落ちるため）。どちらも `CancelToken.cancel()` で `CancelledException` を投げて止まる。結果は `Factorization`（文言を含まない）)
@@ -150,7 +151,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 ### Key Components
 1. **PrimeFactApp**: Root widget with theme and localization configuration（`AppDependencies` を組み立てる）
-2. **HomePage** / `HomeController`: Main layout with drawer navigation、履歴と表示設定
+2. **HomePage** / `HistoryController` / `SettingsController`: Main layout with drawer navigation、履歴と表示設定（`HomePage` が 2 つを持ち、`Listenable.merge` で購読する）
 3. **CalculatorForm** / `CalculatorController`: Primary calculator interface with input field and result display
 4. **DailyBanner** / `DailyBannerController` → **DailyPage** / `DailyController`: 「今日の素因数分解」
 
@@ -161,7 +162,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 - Returns formatted results with Japanese/English localization
 
 ### State Management
-- 画面ごとの状態は Flutter 標準の `ChangeNotifier` のコントローラーに置く（`HomeController` / `CalculatorController` / `DailyBannerController` / `DailyController`）。コントローラーは Widget・`BuildContext` に依存せず、依存（Repository・時計・計算）は引数で受け取るので、Widget なしで単体テストできる
+- 画面ごとの状態は Flutter 標準の `ChangeNotifier` のコントローラーに置く（`HistoryController` / `SettingsController` / `CalculatorController` / `DailyBannerController` / `DailyController`）。コントローラーは Widget・`BuildContext` に依存せず、依存（Repository・時計・計算）は引数で受け取るので、Widget なしで単体テストできる
 - Widget は自分の `State` でコントローラーを作って `dispose` し、`ListenableBuilder` で購読する。`State` に残すのは入力欄（`TextEditingController`）・エラー文・`SnackBar` など表示と Flutter 固有のもの（タイマー、アプリの前面復帰の購読、画面遷移）だけ
 - コントローラーは破棄後に通知しない（`_disposed` を見る）。非同期の結果は「保存に成功してから状態に反映する」「古い読み込みの結果は捨てる」など、それぞれのクラスのコメントに方針を書く
 - 状態管理ライブラリ（Provider, Riverpod, Bloc など）は使わない。コントローラーは画面の中で作るので、共有のための仕組みが要らない。依存は `AppDependencies` から引数で渡す
@@ -227,7 +228,8 @@ The app supports Japanese and English:
 - `test/number_style_test.dart`: 各形式の整形、英語での単位つき無効化、設定の保存（`PrefsSettingsRepository` の破損・保存先に触れないとき）
 - `test/number_format_ui_test.dart`: ドロワーからの形式選択（カンマ・アポストロフィ・単位つき）、結果・共有・履歴への反映、英語で単位つきが出ないこと、クリアボタン（有効条件: 入力/結果/エラーのいずれか、入力と結果の消去、日本語ラベル）
 - `test/spoken_test.dart`: 読み上げ文（ja/en、べき乗、30 桁、素数・1 以下、豆知識）、結果の読み上げラベルと liveRegion、整形形式に依存しないこと、計算中ラベル、履歴の行
-- `test/home_controller_test.dart`: `HomeController` の履歴（計算結果を `now` の時刻で残す・素数は因数分解を保存しない、読み込み前の追加の連結、保存先に触れなければ保存しない、破損なら上書きする、保存失敗でも残す、外から変えられない）、設定（読み込み中の値、読めなければ既定値、読み込み前の操作の優先、保存失敗でも残す）、破棄後に通知しないこと
+- `test/history_controller_test.dart`: `HistoryController`（計算結果を `now` の時刻で残す・素数は因数分解を保存しない、読み込み前の追加の連結、保存先に触れなければ保存しない、破損なら上書きする、保存失敗でも残す、外から変えられない、破棄後に通知しないこと）
+- `test/settings_controller_test.dart`: `SettingsController`（読み込み中の値、読めなければ既定値、読み込み前の操作の優先、保存失敗でも残す、破棄後に通知しないこと）
 - `test/best_effort_test.dart`: 保存の失敗を握りつぶして続けること
 - `test/settings_test.dart`: daily banner toggle in the drawer and its persistence
 - `test/widget_test.dart`: calculator UI, input validation errors, localized results, history save races (injected `HistoryRepository`), failed and cancelled calculation (injected `Calculator`), drawer links (injected `UrlOpener`), wrapped result (line breaks only after `=` and before `x`), 表示中の結果が言語の切り替えに従うこと, copy/share buttons, fixed input position
