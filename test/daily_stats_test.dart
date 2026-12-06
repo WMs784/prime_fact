@@ -10,6 +10,7 @@ import 'package:prime_fact/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/localized_app.dart';
+import 'helpers/memory_repositories.dart';
 
 final _t0 = DateTime.utc(2026);
 
@@ -136,7 +137,7 @@ void main() {
         'daily_x': '{}',
         'history': '[]',
       });
-      final repo = DailyRepository();
+      final repo = PrefsDailyRepository(SharedPreferences.getInstance);
       await repo.save(20261102, _cleared());
       final all = await repo.loadAll();
       expect(all.keys.toSet(), {20261030, 20261102});
@@ -151,7 +152,7 @@ void main() {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     Future<void> seed(Map<int, DailyProgress> records) async {
-      final repo = DailyRepository();
+      final repo = PrefsDailyRepository(SharedPreferences.getInstance);
       for (final e in records.entries) {
         await repo.save(e.key, e.value);
       }
@@ -236,7 +237,10 @@ void main() {
       setLocale(tester, const Locale('ja'));
       await tester.pumpWidget(
         localizedApp(
-          DailyRecordsPage(repository: DailyRepository(), now: () => now),
+          DailyRecordsPage(
+            repository: PrefsDailyRepository(SharedPreferences.getInstance),
+            now: () => now,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -245,7 +249,10 @@ void main() {
       await seed({20261030: _open(), 20261031: _open()});
       await tester.pumpWidget(
         localizedApp(
-          DailyRecordsPage(repository: DailyRepository(), now: () => now),
+          DailyRecordsPage(
+            repository: PrefsDailyRepository(SharedPreferences.getInstance),
+            now: () => now,
+          ),
           key: UniqueKey(),
         ),
       );
@@ -259,7 +266,10 @@ void main() {
       await seed({20261031: _cleared(), 20991231: _cleared()});
       await tester.pumpWidget(
         localizedApp(
-          DailyRecordsPage(repository: DailyRepository(), now: () => now),
+          DailyRecordsPage(
+            repository: PrefsDailyRepository(SharedPreferences.getInstance),
+            now: () => now,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -312,7 +322,7 @@ void main() {
   });
 }
 
-class _FailOnceRepo extends DailyRepository {
+class _FailOnceRepo extends MemoryDailyRepository {
   bool _failed = false;
 
   @override

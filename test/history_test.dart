@@ -89,11 +89,14 @@ void main() {
 
   group('HistoryRepository', () {
     test('load returns empty list when nothing is stored', () async {
-      expect(await HistoryRepository().load(), isEmpty);
+      expect(
+        await PrefsHistoryRepository(SharedPreferences.getInstance).load(),
+        isEmpty,
+      );
     });
 
     test('save then load preserves order and content', () async {
-      final repo = HistoryRepository();
+      final repo = PrefsHistoryRepository(SharedPreferences.getInstance);
       final entries = [
         HistoryEntry.parse(input: '7', timestamp: DateTime.utc(2026)),
         HistoryEntry.parse(
@@ -113,7 +116,10 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'calculation_history': 'not json',
       });
-      expect(await HistoryRepository().load(), isEmpty);
+      expect(
+        await PrefsHistoryRepository(SharedPreferences.getInstance).load(),
+        isEmpty,
+      );
     });
 
     test('load treats unreadable factors as corrupted data', () async {
@@ -126,7 +132,22 @@ void main() {
           },
         ]),
       });
-      expect(await HistoryRepository().load(), isEmpty);
+      expect(
+        await PrefsHistoryRepository(SharedPreferences.getInstance).load(),
+        isEmpty,
+      );
     });
   });
+
+  test(
+    'PrefsHistoryRepository.load throws when the storage is unavailable',
+    () async {
+      Future<SharedPreferences> unavailable() async =>
+          throw Exception('no storage');
+      await expectLater(
+        PrefsHistoryRepository(unavailable).load(),
+        throwsException,
+      );
+    },
+  );
 }

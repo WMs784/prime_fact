@@ -9,7 +9,7 @@ import 'package:prime_fact/history/history_repository.dart';
 
 import 'helpers/factorization.dart';
 
-class _History extends HistoryRepository {
+class _History implements HistoryRepository {
   new(this.onLoad);
   final Future<List<HistoryEntry>> Function() onLoad;
   bool failSave = false;
@@ -25,7 +25,7 @@ class _History extends HistoryRepository {
   }
 }
 
-class _Settings extends SettingsRepository {
+class _Settings implements SettingsRepository {
   final showDaily = Completer<bool>();
   final numberStyle = Completer<NumberStyle>();
   bool failSave = false;

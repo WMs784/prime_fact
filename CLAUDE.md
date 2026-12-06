@@ -121,6 +121,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 - **フォルダ構成**: `lib/` は機能ごとに分ける。`app/`（ホーム・ドロワー・設定・`AppDependencies`）、`calculator/`（計算機・`judge`・`trivia`・計算結果の表示文と読み上げ）、`daily/`（今日の素因数分解）、`history/`（履歴）、`format/`（数の表示形式）、`shared/`（どこからでも使う小さな部品）。入口の `main.dart` だけが直下。層の割り当て（`tool/deps/build.py` の `LAYERS` / `SHARED`）はファイル名で書くので、フォルダに関係なく同じ。新しいファイルは機能の近くに置き、`LAYERS` / `SHARED` にも書き足す
 - **`lib/main.dart`**: Main app entry point with MaterialApp setup, theme configuration, and localization delegates (`PrimeFactApp`)
 - **`lib/app/app_dependencies.dart`**: 時計・保存先（Repository）・計算・共有・URL の差し替え口を `AppDependencies` にまとめる（Widget に依存しない純粋な Dart）。`PrimeFactApp(dependencies: ...)` が組み立てて（省くと本番の実装。本番の実装を選ぶのはここだけ）`HomePage(dependencies:)` に渡し、`HomePage` が必要なものを子の Widget に引数で渡す（`AppDrawer(openUrl)`、`DailyBanner(repository, now, share)` → `DailyPage(onShare)`、`CalculatorForm(calculator, share)`、`HomeController(now)`）。依存を読んでよいのは入口の層（`main` と `HomePage`）だけで、画面や部品は `AppScope` のようなものから自分で取らず、引数で受け取る。テストで差し替える入口はここだけ（`DailyPage` を含め、`shareText` などの本番の実装に直結する既定値は持たない）
+- **Repository**: `HistoryRepository` / `DailyRepository` / `SettingsRepository` は `abstract interface class`。`shared_preferences` の実装は `Prefs*Repository`（同じファイル）で、保存先の取り方（`Future<SharedPreferences> Function()`、本番は `SharedPreferences.getInstance`）をコンストラクタで受け取る。`Prefs*Repository` を組み立てるのは `AppDependencies` だけ。保存先を替えるときは、インターフェースの別の実装を作って `AppDependencies` で差し替える。テストのフェイクは `implements` するか、`test/helpers/memory_repositories.dart` のメモリ実装を継承して必要なメソッドだけ上書きする
 - **`lib/calculator/calculator.dart`**: `Calculator` 型（`BigInt` → `Factorization`）と `defaultCalculator`（Web は `factorizeAsync`、それ以外は別 Isolate の `factorizeInIsolate`）
 - **`lib/calculator/calculator_controller.dart`**: 計算機の状態（`CalculatorController`、`ChangeNotifier`）。計算中か・結果欄の内容（`CalculatedOutput`（`Factorization` と `Trivia`）/ `FailedOutput`。文言は持たず、表示するときの言語で組み立てる）を持ち、計算の実行・中止・結果欄の消去をする。`calculate` は成功したときだけ結果の `Factorization` を返す（失敗・中止・破棄後は null、中止では直前の結果を残す）。履歴に残すのは呼び出し側（`CalculatorForm.onCalculated` → `HomeController.addHistory`）で、計算機は履歴を知らない。Widget に依存しない
 - **`lib/app/home_page.dart`**: ホーム画面（`HomePage`）。`AppDependencies` から依存を読み、ドロワー・バナー・計算機を並べる
@@ -213,7 +214,7 @@ The app supports Japanese and English:
 - `test/trivia_test.dart`: each special-number category and near-miss numbers (e.g. 121, 120, 15)
 - `test/factorization_test.dart`: `isPrime` / `isComposite`、`notation`、`fromNotation`（素数・1 以下、30 桁、往復、壊れた記法は `FormatException`）
 - `test/result_text_test.dart`: 見出し（豆知識が優先、全種類の豆知識の文言）、結果の行（合成数・素数・1 以下）、表示時の言語に従うこと、数の整形と指数の除外、負の数、折り返し位置
-- `test/history_test.dart`: `HistoryEntry` JSON round trip and legacy-format migration, 合成数だけ `factors` を保存すること, 保存データからの `factorization`（`HistoryEntry.parse`）, `HistoryRepository` load/save/corrupted data（読めない `factors` を含む）
+- `test/history_test.dart`: `HistoryEntry` JSON round trip and legacy-format migration, 合成数だけ `factors` を保存すること, 保存データからの `factorization`（`HistoryEntry.parse`）, `PrefsHistoryRepository` load/save/corrupted data（読めない `factors` を含む）/ 保存先にアクセスできないとき
 - `test/date_key_test.dart`: JST の日付切り替え、タイムゾーン非依存、通し日数（月/年/うるう日またぎ）
 - `test/daily_puzzle_test.dart`: determinism, JST date rollover, p/q ranges, tier ratios, fixed-date regression values
 - `test/calculator_controller_test.dart`: `CalculatorController` の成功・失敗・中止（直前の結果を残す）、特別な数の豆知識、成功時に結果を返すこと、結果欄の消去、破棄後に通知しないこと
@@ -229,6 +230,7 @@ The app supports Japanese and English:
 - `test/best_effort_test.dart`: 保存の失敗を握りつぶして続けること
 - `test/settings_test.dart`: daily banner toggle in the drawer and its persistence
 - `test/widget_test.dart`: calculator UI, input validation errors, localized results, history save races (injected `HistoryRepository`), failed and cancelled calculation (injected `Calculator`), drawer links (injected `UrlOpener`), wrapped result (line breaks only after `=` and before `x`), 表示中の結果が言語の切り替えに従うこと, copy/share buttons, fixed input position
+- `test/helpers/memory_repositories.dart`: メモリに保存する `DailyRepository` / `SettingsRepository`（フェイクの土台）
 - `test/helpers/localized_app.dart`: 画面単体のテスト用の `localizedApp(home, {locale})`（ローカライズ付きの `MaterialApp`）
 - Add tests alongside any change to `judge.dart` or the history format
 

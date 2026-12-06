@@ -6,7 +6,7 @@ import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:prime_fact/shared/date_key.dart';
 
-class _Repo extends DailyRepository {
+class _Repo implements DailyRepository {
   bool failLoad = false;
   bool failLoadAll = false;
   final stored = <int, DailyProgress>{};
