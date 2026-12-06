@@ -15,11 +15,12 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/localized_app.dart';
+import 'helpers/memory_repositories.dart';
 
 final _day = DateTime.utc(2026, 10, 31, 3); // 12:00 JST
 final _puzzle = DailyPuzzle.forDate(_day);
 
-class _FakeRepo extends DailyRepository {
+class _FakeRepo extends MemoryDailyRepository {
   bool failLoad = false;
   bool failSave = false;
   Completer<void>? saveGate;
@@ -45,7 +46,7 @@ class _FakeRepo extends DailyRepository {
   }
 }
 
-class _NeverLoadRepo extends DailyRepository {
+class _NeverLoadRepo extends MemoryDailyRepository {
   int loads = 0;
 
   @override
@@ -56,7 +57,7 @@ class _NeverLoadRepo extends DailyRepository {
 }
 
 /// 1 回目の load だけ完了を保留し、2 回目以降はクリア済みを返す。
-class _SlowFirstLoadRepo extends DailyRepository {
+class _SlowFirstLoadRepo extends MemoryDailyRepository {
   final firstLoad = Completer<DailyProgress?>();
   int _calls = 0;
 
@@ -309,7 +310,7 @@ void main() {
     testWidgets('refreshes after crossing JST midnight', (tester) async {
       tester.platformDispatcher.localesTestValue = [const Locale('ja')];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-      await DailyRepository().save(
+      await PrefsDailyRepository(SharedPreferences.getInstance).save(
         20261031,
         DailyProgress(
           startedAt: _day,
@@ -335,7 +336,7 @@ void main() {
   testWidgets('the banner notices a date change on its own', (tester) async {
     tester.platformDispatcher.localesTestValue = [const Locale('ja')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-    await DailyRepository().save(
+    await PrefsDailyRepository(SharedPreferences.getInstance).save(
       20261031,
       DailyProgress(
         startedAt: _day,
@@ -361,7 +362,7 @@ void main() {
   ) async {
     tester.platformDispatcher.localesTestValue = [const Locale('ja')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-    await DailyRepository().save(
+    await PrefsDailyRepository(SharedPreferences.getInstance).save(
       20261031,
       DailyProgress(
         startedAt: _day,
@@ -379,7 +380,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('今日の素因数分解に挑戦する'), findsOneWidget);
     expect(find.text('回答する'), findsNothing); // 新しい日の計時は始まっていない
-    expect(await DailyRepository().load(20261101), isNull);
+    expect(
+      await PrefsDailyRepository(SharedPreferences.getInstance).load(20261101),
+      isNull,
+    );
   });
 
   testWidgets('a long-running load is not restarted by the periodic check', (

@@ -5,7 +5,7 @@ import 'package:prime_fact/daily/daily_puzzle.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _Repo extends DailyRepository {
+class _Repo implements DailyRepository {
   bool failLoad = false;
   bool failSave = false;
   int saves = 0;

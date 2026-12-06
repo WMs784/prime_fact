@@ -624,7 +624,7 @@ void _setLocale(WidgetTester tester, Locale locale) {
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 }
 
-class _FakeHistoryRepository extends HistoryRepository {
+class _FakeHistoryRepository implements HistoryRepository {
   new(this._load);
   final Future<List<HistoryEntry>> Function() _load;
   final saved = <List<HistoryEntry>>[];

@@ -58,11 +58,15 @@ void main() {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
     test('returns null when nothing is saved', () async {
-      expect(await DailyRepository().load(20261031), isNull);
+      expect(
+        await PrefsDailyRepository(SharedPreferences.getInstance)
+            .load(20261031),
+        isNull,
+      );
     });
 
     test('saves per date and loads back', () async {
-      final repo = DailyRepository();
+      final repo = PrefsDailyRepository(SharedPreferences.getInstance);
       await repo.save(20261031, DailyProgress(startedAt: start, wrong: 2));
       final loaded = await repo.load(20261031);
       expect(loaded?.wrong, 2);
@@ -74,13 +78,29 @@ void main() {
       'a non-string value is treated as not started, not an error',
       () async {
         SharedPreferences.setMockInitialValues({'daily_20261031': 123});
-        expect(await DailyRepository().load(20261031), isNull);
+        expect(
+          await PrefsDailyRepository(SharedPreferences.getInstance)
+              .load(20261031),
+          isNull,
+        );
       },
     );
 
     test('corrupted data is treated as not started', () async {
       SharedPreferences.setMockInitialValues({'daily_20261031': 'not json'});
-      expect(await DailyRepository().load(20261031), isNull);
+      expect(
+        await PrefsDailyRepository(SharedPreferences.getInstance)
+            .load(20261031),
+        isNull,
+      );
     });
+  });
+
+  test('PrefsDailyRepository throws when the storage is unavailable', () async {
+    Future<SharedPreferences> unavailable() async =>
+        throw Exception('no storage');
+    final repo = PrefsDailyRepository(unavailable);
+    await expectLater(repo.load(20261031), throwsException);
+    await expectLater(repo.loadAll(), throwsException);
   });
 }

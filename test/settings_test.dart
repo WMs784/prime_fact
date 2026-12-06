@@ -9,6 +9,7 @@ import 'package:prime_fact/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/localized_app.dart';
+import 'helpers/memory_repositories.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -19,7 +20,7 @@ void main() {
   }
 
   test('showDaily defaults to true and persists', () async {
-    final repo = SettingsRepository();
+    final repo = PrefsSettingsRepository(SharedPreferences.getInstance);
     expect(await repo.loadShowDaily(), isTrue);
     await repo.saveShowDaily(false);
     expect(await repo.loadShowDaily(), isFalse);
@@ -47,7 +48,11 @@ void main() {
     await tester.tap(find.text('今日の素因数分解を表示'));
     await tester.pumpAndSettle();
     expect(find.text('今日の素因数分解に挑戦する'), findsNothing);
-    expect(await SettingsRepository().loadShowDaily(), isFalse);
+    expect(
+      await PrefsSettingsRepository(SharedPreferences.getInstance)
+          .loadShowDaily(),
+      isFalse,
+    );
 
     await tester.tap(find.text('今日の素因数分解を表示'));
     await tester.pumpAndSettle();
@@ -123,12 +128,12 @@ void main() {
   });
 }
 
-class _FailingSettings extends SettingsRepository {
+class _FailingSettings extends MemorySettingsRepository {
   @override
   Future<void> saveShowDaily(bool value) async => throw Exception('disk full');
 }
 
-class _SlowSettings extends SettingsRepository {
+class _SlowSettings extends MemorySettingsRepository {
   final loaded = Completer<bool>();
 
   @override

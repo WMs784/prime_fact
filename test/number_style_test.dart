@@ -41,9 +41,21 @@ void main() {
 
   test('setting persists and defaults to plain', () async {
     SharedPreferences.setMockInitialValues({});
-    final repo = SettingsRepository();
+    final repo = PrefsSettingsRepository(SharedPreferences.getInstance);
     expect(await repo.loadNumberStyle(), NumberStyle.plain);
     await repo.saveNumberStyle(NumberStyle.units);
     expect(await repo.loadNumberStyle(), NumberStyle.units);
   });
+
+  test(
+    'settings fall back to defaults when the storage is unavailable',
+    () async {
+      Future<SharedPreferences> unavailable() async =>
+          throw Exception('no storage');
+      final repo = PrefsSettingsRepository(unavailable);
+      expect(await repo.loadShowDaily(), isTrue);
+      expect(await repo.loadNumberStyle(), NumberStyle.plain);
+      await expectLater(repo.saveShowDaily(false), throwsException);
+    },
+  );
 }

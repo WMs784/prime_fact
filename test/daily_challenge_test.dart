@@ -85,7 +85,8 @@ void main() {
     expect(find.text('ミス: 3回'), findsOneWidget);
     expect(find.text('ちがいます。もう一度！'), findsOneWidget);
 
-    final saved = await DailyRepository().load(20261031);
+    final saved = await PrefsDailyRepository(SharedPreferences.getInstance)
+        .load(20261031);
     expect(saved?.wrong, 3);
   });
 
@@ -124,7 +125,7 @@ void main() {
     tester,
   ) async {
     _setLocale(tester, const Locale('ja'));
-    await DailyRepository().save(
+    await PrefsDailyRepository(SharedPreferences.getInstance).save(
       20261031,
       DailyProgress(
         startedAt: _day,
@@ -158,7 +159,8 @@ void main() {
       wrong: 2,
       clearedAt: _day.add(const Duration(seconds: 12, milliseconds: 300)),
     );
-    await DailyRepository().save(20261031, progress);
+    await PrefsDailyRepository(SharedPreferences.getInstance)
+        .save(20261031, progress);
     final shared = <String>[];
     await tester.pumpWidget(
       PrimeFactApp(
