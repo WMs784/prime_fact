@@ -55,7 +55,7 @@ void main() {
     final gate = Completer<Factorization>();
     var calls = 0;
     final c = _make((n, cancel) {
-      if (calls++ == 0) return Future.value(fact('6', '2x3'));
+      if (calls++ == 0) return Future.syncValue(fact('6', '2x3'));
       return gate.future;
     });
     addTearDown(c.dispose);

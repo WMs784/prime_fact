@@ -178,7 +178,7 @@ void main() {
               historyRepository: repo,
               calculator: (_, cancel) {
                 // 1 回目はすぐ結果を返し、2 回目は止めて待つ
-                if (++calls == 1) return Future.value(fact('10', '2x5'));
+                if (++calls == 1) return Future.syncValue(fact('10', '2x5'));
                 token = cancel;
                 return done.future;
               },
