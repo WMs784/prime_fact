@@ -66,7 +66,7 @@ class _SlowFirstLoadRepo extends MemoryDailyRepository {
   @override
   Future<LoadResult<DailyProgress?>> load(int dateKey) {
     if (_calls++ == 0) return firstLoad.future;
-    return Future.value(
+    return Future.syncValue(
       Loaded(
         DailyProgress(
           startedAt: _day,
