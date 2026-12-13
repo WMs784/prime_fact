@@ -5,11 +5,11 @@ coverage:
       default:
         target: auto
         threshold: 1%
+    # master の ruleset で必須チェック。変更した行の 90% 以上をテストで通す
+    # （全体は約 97%。テストできない行は数行なら 90% に収まる）
     patch:
       default:
-        target: auto
-        # 導入直後は参考表示にとどめ、小さな PR で赤くならないようにする
-        informational: true
+        target: 90%
 
 ignore:
   - lib/l10n/**

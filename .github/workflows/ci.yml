@@ -22,7 +22,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -31,7 +33,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed .
@@ -39,14 +41,17 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
-      # 関数ごとの循環的複雑度（CCN）が 15 を超えたら落とす。l10n の生成物は除く
+      # 関数ごとの循環的複雑度（CCN）が 14 を超えたら落とす。l10n の生成物は除く。
+      # 上限は現状の最大値に合わせ、関数を整理したら下げていく（目標は 10）
       - name: Check cyclomatic complexity
         run: |
           pip install lizard==1.26.0
-          lizard lib -l dart -x "lib/l10n/app_localizations*" -C 15 -w
+          lizard lib -l dart -x "lib/l10n/app_localizations*" -C 14 -w
 
+      # 順序をランダムにして、テスト間で状態が漏れていれば気づけるようにする。
+      # 落ちたらログの seed を --test-randomize-ordering-seed に渡すと同じ順で再現できる
       - name: Test
-        run: flutter test --coverage
+        run: flutter test --coverage --test-randomize-ordering-seed random
 
       # リポジトリの Secrets に CODECOV_TOKEN が必要。fork からの PR など
       # トークンが無い場合でも CI を落とさない
@@ -64,7 +69,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # lakos を入れるために dart が要る（pub get は不要）
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -89,9 +96,11 @@ jobs:
     timeout-minutes: 30
     # テストの結果を使わないので待たずに並列で走らせる（最長の経路を短くするため）
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
@@ -109,7 +118,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Build debug APK
         run: flutter build apk --debug
@@ -121,7 +130,9 @@ jobs:
     # master への push では pages.yml が同じ条件で Web をビルドするので、PR でだけ走らせる
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -130,7 +141,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       # pages.yml と同じ条件でビルドして、マージ前に Web ビルドの失敗を検出する
       - name: Build web
