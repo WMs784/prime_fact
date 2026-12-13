@@ -192,11 +192,107 @@ class FolderCyclesTest(unittest.TestCase):
         self.assertEqual(build.folder_cycles(data), [])
 
 
+def pubspec_dependencies(path):
+    """pubspec.yaml の dependencies のパッケージ名（dev_dependencies は含まない）。"""
+    deps, inside = set(), False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith(" "):
+            inside = line.rstrip() == "dependencies:"
+        elif inside and line.startswith("  ") and not line.startswith("   "):
+            deps.add(line.strip().split(":")[0])
+    return deps
+
+
+def levels():
+    """ファイル名から層への dict（classify と同じ割り当て。共通部品は -1）。"""
+    level = {m: lv for lv, _, members in build.LAYERS for m in members}
+    return level | {m: -1 for m in build.SHARED}
+
+
+class UiImportsTest(unittest.TestCase):
+    def test_ui_libraries(self):
+        for uri in [
+            "package:material_ui/material_ui.dart",
+            "package:cupertino_ui/cupertino_ui.dart",
+            "package:flutter/widgets.dart",
+            "package:flutter/material.dart",
+            "package:flutter/rendering.dart",
+            "package:styled_text/styled_text.dart",
+            "package:flutter_localizations/flutter_localizations.dart",
+        ]:
+            self.assertTrue(build.is_ui_import(uri), uri)
+
+    def test_non_ui_libraries(self):
+        for uri in [
+            "package:flutter/foundation.dart",
+            "package:flutter/services.dart",
+            "dart:async",
+            "dart:ui",
+            "package:prime_fact/calculator/judge.dart",
+            "package:shared_preferences/shared_preferences.dart",
+            "package:flutter_test/flutter_test.dart",
+        ]:
+            self.assertFalse(build.is_ui_import(uri), uri)
+
+    def test_every_dependency_is_classified(self):
+        # 依存を足したら、Widget を提供するかを UI_PACKAGES / NON_UI_PACKAGES に書く
+        deps = pubspec_dependencies(Path(__file__).parents[2] / "pubspec.yaml")
+        classified = build.UI_PACKAGES | build.NON_UI_PACKAGES | {"flutter"}
+        self.assertEqual(sorted(deps - classified), [])
+        self.assertEqual(build.UI_PACKAGES & build.NON_UI_PACKAGES, set())
+
+    def test_controller_importing_ui_is_reported(self):
+        src = (
+            "import 'package:flutter/foundation.dart';\n"
+            'import "package:material_ui/material_ui.dart";\n'
+            "import 'package:flutter/widgets.dart' show Text;\n"
+        )
+        self.assertEqual(
+            build.ui_imports({"history_controller": src}, levels()),
+            [
+                ("history_controller", "package:flutter/widgets.dart"),
+                ("history_controller", "package:material_ui/material_ui.dart"),
+            ],
+        )
+
+    def test_pure_logic_and_shared_parts_are_checked(self):
+        src = "import 'package:material_ui/material_ui.dart';\n"
+        found = build.ui_imports({"judge": src, "date_key": src}, levels())
+        self.assertEqual([n for n, _ in found], ["date_key", "judge"])
+
+    def test_export_is_checked(self):
+        src = "export 'package:flutter/widgets.dart';\n"
+        self.assertEqual(len(build.ui_imports({"judge": src}, levels())), 1)
+
+    def test_screens_and_entry_may_import_ui(self):
+        src = "import 'package:material_ui/material_ui.dart';\n"
+        sources = {"calculator_form": src, "home_page": src, "main": src}
+        self.assertEqual(build.ui_imports(sources, levels()), [])
+
+    def test_unassigned_file_is_left_to_the_unassigned_check(self):
+        src = "import 'package:material_ui/material_ui.dart';\n"
+        self.assertEqual(build.ui_imports({"new_file": src}, levels()), [])
+
+    def test_allowed_file_may_import_ui(self):
+        src = "import 'package:material_ui/material_ui.dart';\n"
+        self.assertEqual(build.ui_imports({"share": src}, levels()), [])
+
+    def test_allowed_files_are_in_a_ui_free_layer(self):
+        # 画面の層に移ったファイルを許可したまま残さない
+        level = levels()
+        for name in build.UI_ALLOWED:
+            self.assertIn(level.get(name), build.UI_FREE_LEVELS, name)
+
+
 class CheckTest(unittest.TestCase):
-    def run_check(self, data):
+    def run_check(self, data, sources=None):
         out = io.StringIO()
         with mock.patch.object(build, "stage"), mock.patch.object(
             build, "lakos_json", return_value=data
+        ), mock.patch.object(
+            build, "read_sources", return_value=sources or {}
         ), contextlib.redirect_stdout(out):
             code = build.check(Path("."))
         return code, out.getvalue()
@@ -234,6 +330,18 @@ class CheckTest(unittest.TestCase):
         code, out = self.run_check(graph(("main", "new_file")))
         self.assertEqual(code, 1)
         self.assertIn("::error::層が未割り当て: new_file", out)
+
+    def test_ui_import_in_a_controller_fails(self):
+        code, out = self.run_check(
+            graph(("home_page", "history_controller")),
+            {"history_controller": "import 'package:material_ui/material_ui.dart';\n"},
+        )
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "::error::Widget に依存しない層からの UI の import: "
+            "history_controller -> package:material_ui/material_ui.dart",
+            out,
+        )
 
 
 if __name__ == "__main__":
