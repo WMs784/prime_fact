@@ -103,7 +103,7 @@ mutation_test/run.sh trivia       # 1 ファイルだけ
 
 ## Git Hooks
 
-Pre-commit hooks are stored in `.githooks/` and run `dart format` (check only), `flutter analyze`, 依存の向きの検査（`tool/deps/build.py --check`。`tool/deps` をステージしたときはそのテストも）, `lizard`（上限は `ci.yml` と揃える） and `flutter test` before each commit. `lakos`（`~/.pub-cache/bin`）や `lizard` が入っていなければその検査は飛ばす（CI では落ちる）。 If the format check fails, run `dart format .`. Enable them once per clone:
+Pre-commit hooks are stored in `.githooks/` and run `dart format` (check only), `flutter analyze`, 依存の向きの検査（`tool/deps/build.py --check`。`tool/deps` をステージしたときはそのテストも）, `lizard`（上限は `ci.yml` と揃える） and `flutter test` before each commit. `lakos`（`~/.pub-cache/bin`）や `lizard` が入っていなければその検査は飛ばす（CI では落ちる）。依存の向きと `lizard` は、作業ツリーではなくコミットする内容（ステージした `pubspec.yaml` / `lib` / `tool/deps`）を一時フォルダに取り出して検査するので、未追跡・未ステージのファイルでは止まらない（`dart format` / `flutter analyze` / `flutter test` は作業ツリーを見る）。 If the format check fails, run `dart format .`. Enable them once per clone:
 
 ```bash
 git config core.hooksPath .githooks
