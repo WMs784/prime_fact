@@ -192,6 +192,19 @@ class FolderCyclesTest(unittest.TestCase):
         self.assertEqual(build.folder_cycles(data), [])
 
 
+def pubspec_dependencies(path):
+    """pubspec.yaml の dependencies のパッケージ名（dev_dependencies は含まない）。"""
+    deps, inside = set(), False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith(" "):
+            inside = line.rstrip() == "dependencies:"
+        elif inside and line.startswith("  ") and not line.startswith("   "):
+            deps.add(line.strip().split(":")[0])
+    return deps
+
+
 def levels():
     """ファイル名から層への dict（classify と同じ割り当て。共通部品は -1）。"""
     level = {m: lv for lv, _, members in build.LAYERS for m in members}
@@ -206,6 +219,8 @@ class UiImportsTest(unittest.TestCase):
             "package:flutter/widgets.dart",
             "package:flutter/material.dart",
             "package:flutter/rendering.dart",
+            "package:styled_text/styled_text.dart",
+            "package:flutter_localizations/flutter_localizations.dart",
         ]:
             self.assertTrue(build.is_ui_import(uri), uri)
 
@@ -220,6 +235,13 @@ class UiImportsTest(unittest.TestCase):
             "package:flutter_test/flutter_test.dart",
         ]:
             self.assertFalse(build.is_ui_import(uri), uri)
+
+    def test_every_dependency_is_classified(self):
+        # 依存を足したら、Widget を提供するかを UI_PACKAGES / NON_UI_PACKAGES に書く
+        deps = pubspec_dependencies(Path(__file__).parents[2] / "pubspec.yaml")
+        classified = build.UI_PACKAGES | build.NON_UI_PACKAGES | {"flutter"}
+        self.assertEqual(sorted(deps - classified), [])
+        self.assertEqual(build.UI_PACKAGES & build.NON_UI_PACKAGES, set())
 
     def test_controller_importing_ui_is_reported(self):
         src = (

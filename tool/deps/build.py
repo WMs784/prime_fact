@@ -18,7 +18,7 @@ lib/ 直下のフォルダ（機能: calculator, history など）同士の循�
 分けられなくなる。--check はこれでも失敗する。
 
 --check は、Widget に依存してはいけないファイル（純粋ロジック・状態・保存・集計の層と共通部品）が
-UI のパッケージ（material_ui / cupertino_ui / flutter の foundation と services 以外）を
+UI のパッケージ（UI_PACKAGES と、flutter の foundation と services 以外）を
 import していても失敗する。コントローラーや Repository を Widget なしでテストできるようにするため。
 """
 
@@ -87,6 +87,11 @@ UNASSIGNED = -2  # 割り当てのないファイル（新しく足したもの�
 
 # UI のパッケージを import してはいけない層（0: 純粋ロジック、1: 状態・保存・集計、-1: 共通部品）
 UI_FREE_LEVELS = {0, 1, -1}
+# Widget を提供するパッケージ。flutter は下の NON_UI_FLUTTER 以外のライブラリが UI
+UI_PACKAGES = {"material_ui", "cupertino_ui", "styled_text", "flutter_localizations"}
+# Widget を提供しないパッケージ。pubspec.yaml の dependencies は、flutter 以外のどれも
+# UI_PACKAGES かここのどちらかに入れる（入っていないとテストが落ちる。検査の漏れを防ぐため）
+NON_UI_PACKAGES = {"intl", "share_plus", "shared_preferences", "url_launcher"}
 # Flutter のライブラリのうち、Widget に依存しないので使ってよいもの
 NON_UI_FLUTTER = {"foundation.dart", "services.dart"}
 # 上の層の中で、理由があって UI のパッケージを使ってよいファイル
@@ -271,11 +276,12 @@ def metrics_table(lib_m, all_m):
 
 def is_ui_import(uri):
     """Widget に依存する（UI の）ライブラリの import か。"""
-    if uri.startswith(("package:material_ui/", "package:cupertino_ui/")):
-        return True
-    if uri.startswith("package:flutter/"):
-        return uri.removeprefix("package:flutter/") not in NON_UI_FLUTTER
-    return False
+    if not uri.startswith("package:"):
+        return False
+    package, _, library = uri.removeprefix("package:").partition("/")
+    if package == "flutter":
+        return library not in NON_UI_FLUTTER
+    return package in UI_PACKAGES
 
 
 def ui_imports(sources, level):
