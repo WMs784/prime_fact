@@ -12,6 +12,10 @@ concurrency:
 permissions:
   contents: read
 
+# Flutter のバージョンは ci.yml / pages.yml / mutation.yml で揃える
+env:
+  FLUTTER_VERSION: "3.50.0"
+
 jobs:
   build:
     name: Build site
@@ -29,7 +33,7 @@ jobs:
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
-          flutter-version: "3.50.0"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
