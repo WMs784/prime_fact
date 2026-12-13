@@ -44,13 +44,16 @@ jobs:
 
       # Flutter Web は /<repo>/app/ 配下に配置する
       - name: Build web
-        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/app/"
+        # 式を run: に直接埋め込まず、環境変数で渡す（zizmor の template-injection）
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: flutter build web --release --base-href "/${REPO_NAME}/app/"
 
       # jekyll-build-pages は root で実行されるため、_site の所有者を戻してからコピーする
       - name: Add web app to site
         run: |
           sudo chown -R "$USER" _site
-          cp -r build/web _site/app
+          cp -R build/web _site/app
 
       # ファイル間の import 依存図と指標を /<repo>/deps/ に置く（tool/deps/build.py）。
       # 図は付随物なので、apt-get / lakos / dot の失敗（ネットワーク障害など）でアプリの公開を

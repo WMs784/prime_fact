@@ -90,6 +90,39 @@ jobs:
       - name: Test the checker
         run: python3 -m unittest discover -s tool/deps
 
+  # アプリ以外のファイル（ワークフロー・シェル・Python）の lint。Flutter は使わない。
+  # ツールのバージョンは固定（Dependabot の対象外なので、上げるときは手で書き換える）
+  lint-ci-files:
+    name: Lint CI files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # ワークフローの書き間違い・式の型。run: の中身は同梱の shellcheck で検査する。
+      # イメージのタグは付け替えられるので、Actions と同じく digest で固定する
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
+      # ワークフローと Dependabot の設定のセキュリティ（固定していない Actions、認証情報の残留、
+      # 式の埋め込み、cooldown など）。トークンを渡すと、偽のコミットや脆弱な Actions の照会もする
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.33.1 .
+
+      # ランナーに入っている shellcheck を使う
+      - name: shellcheck
+        run: shellcheck mutation_test/run.sh .githooks/pre-commit
+
+      # tool/ の Python。設定は ruff.toml
+      - name: ruff
+        run: |
+          pipx run ruff==0.17.7 check tool
+          pipx run ruff==0.17.7 format --check tool
+
   build-android:
     name: Build Android (debug)
     runs-on: ubuntu-24.04
@@ -145,4 +178,7 @@ jobs:
 
       # pages.yml と同じ条件でビルドして、マージ前に Web ビルドの失敗を検出する
       - name: Build web
-        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/app/"
+        # 式を run: に直接埋め込まず、環境変数で渡す（zizmor の template-injection）
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: flutter build web --release --base-href "/${REPO_NAME}/app/"

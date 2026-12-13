@@ -102,9 +102,7 @@ _IMPORT = re.compile(r"""^\s*(?:import|export)\s+['"]([^'"]+)['"]""", re.MULTILI
 
 
 def run(cmd, cwd):
-    return subprocess.run(
-        cmd, cwd=cwd, check=True, capture_output=True, text=True
-    ).stdout
+    return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
 def lakos_json(cwd, *extra):
@@ -213,9 +211,7 @@ def folder_cycles(data):
         if len(group) < 2:
             continue
         done |= group
-        causes = sorted(
-            (x, y) for a, b, x, y in crossing if a in group and b in group
-        )
+        causes = sorted((x, y) for a, b, x, y in crossing if a in group and b in group)
         cycles.append((sorted(group), causes))
     return cycles
 
@@ -228,9 +224,11 @@ def layered_dot(data):
     shown = {n: level[n] for n in level if level[n] != -1 and n in names.values()}
 
     out = [
-        "digraph G{rankdir=TB;nodesep=0.35;ranksep=0.9;splines=true;"
-        'node[shape=box,style="rounded,filled",fillcolor=Lavender,'
-        'fontname="Helvetica",fontsize=13];edge[arrowsize=0.7]'
+        (
+            "digraph G{rankdir=TB;nodesep=0.35;ranksep=0.9;splines=true;"
+            'node[shape=box,style="rounded,filled",fillcolor=Lavender,'
+            'fontname="Helvetica",fontsize=13];edge[arrowsize=0.7]'
+        )
     ]
     for lv, label in rows:
         out.append(f'"_L{lv}"[label="{label}",shape=plaintext,style="",fontsize=12];')

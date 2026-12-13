@@ -1,0 +1,17 @@
+# tool/ の Python（依存図と依存の向きの検査）の lint と書式。CI の「Lint CI files」で検査する
+line-length = 100
+# 手元の古い python3 でも動くように（CI の ubuntu-24.04 は 3.12）
+target-version = "py39"
+cache-dir = "build/.ruff_cache"
+
+[lint]
+# 既定はバージョンで変わるので明示する
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "ISC", "PL", "PTH"]
+ignore = [
+  # 日本語の全角括弧・句読点を使うので
+  "RUF001", "RUF002", "RUF003",
+  # 長い行は書式（ruff format）に任せ、折り返せない文字列・コメントは許す
+  "E501",
+  # 層の番号など、意味が明らかな定数との比較
+  "PLR2004",
+]
