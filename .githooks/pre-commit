@@ -17,6 +17,30 @@ echo "--- flutter analyze ---"
 flutter analyze
 echo ""
 
+# 以下の 2 つは CI でも落とす検査。ツールが無ければ飛ばし、判定は CI に任せる
+# （入れていない人のコミットまで止めないため）
+echo "--- dependency direction ---"
+PATH="$PATH:$HOME/.pub-cache/bin"
+if command -v lakos >/dev/null 2>&1; then
+  python3 tool/deps/build.py --check .
+  # 検査ロジックを変えたときだけ、そのテストも回す
+  if git diff --cached --name-only -- tool/deps | grep -q .; then
+    python3 -m unittest discover -s tool/deps
+  fi
+else
+  echo "Skipped: lakos not found (dart pub global activate lakos 2.0.7)"
+fi
+echo ""
+
+# 上限は .github/workflows/ci.yml の lizard と揃える
+echo "--- cyclomatic complexity ---"
+if command -v lizard >/dev/null 2>&1; then
+  lizard lib -l dart -x "lib/l10n/app_localizations*" -C 14 -w
+else
+  echo "Skipped: lizard not found (pip install lizard==1.26.0)"
+fi
+echo ""
+
 echo "--- flutter test ---"
 flutter test
 echo ""
