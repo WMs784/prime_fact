@@ -5,6 +5,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # 公開直後の版は乗っ取り・取り下げの危険があるので、7 日待ってから PR を出す
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       pub-minor-patch:
@@ -15,6 +18,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # 公開直後の版は乗っ取り・取り下げの危険があるので、7 日待ってから PR を出す
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
