@@ -210,6 +210,7 @@ The app supports Japanese and English:
 - Mixed Japanese/English comments in codebase
 - Material Design pattern throughout
 - Teal color scheme for consistent branding
+- 待たない Future（`discarded_futures` / `unawaited_futures` が有効）: 呼ぶだけのコールバックは関数をそのまま渡すかアロー関数（`onPressed: _calculate`、`() => _share(...)`）。`unawaited()` は `initState` や、複数の文・条件があるブロックの中だけで使う
 
 ### Testing
 - `test/judge_test.dart`: primality (Carmichael numbers, strong pseudoprimes), factorization (prime powers, trial-division boundary, ~30-digit semiprime), trivial inputs, `Factorization` round trip through the real `compute` isolate, `factorizeAsync` / `factorizeInIsolate`（同期版と同じ結果・制御を返すこと・中止）

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:prime_fact/daily/daily_progress.dart';
@@ -7,9 +9,9 @@ import 'package:prime_fact/daily/daily_stats.dart';
 import 'package:prime_fact/shared/date_key.dart';
 import 'package:prime_fact/shared/load_result.dart';
 
-/// バナーが読み込んだ、ある日の状態。表示と、タップ先の問題はこの [key] の日に揃える。
+/// バナーが読み込んだ、ある日の状態。表示と、タップ先の問題はこの `key` の日に揃える。
 ///
-/// [progress] が null なら未開始（または読めなかった）。[stats]（連続日数などの累計）が
+/// `progress` が null なら未開始（または読めなかった）。`stats`（連続日数などの累計）が
 /// null なら、記録を読めなかったので連続の表示を省く。
 typedef DailySnapshot = ({int key, DailyProgress? progress, DailyStats? stats});
 
@@ -74,7 +76,7 @@ class DailyBannerController extends ChangeNotifier {
   void checkDate() {
     final today = jstDateKey(now());
     // 同じ日の読み込みが進行中なら待つ（世代で破棄して読み込みを永久に延期しない）
-    if (_snapshot?.key != today && _loadingKey != today) reload();
+    if (_snapshot?.key != today && _loadingKey != today) unawaited(reload());
   }
 
   /// タップで開く問題。まだ読めていない、または日付が変わっていたら null を返す

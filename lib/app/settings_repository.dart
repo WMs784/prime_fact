@@ -17,7 +17,7 @@ abstract interface class SettingsRepository {
 
 /// `shared_preferences` に保存する [SettingsRepository]。
 class PrefsSettingsRepository implements SettingsRepository {
-  /// [prefs] は保存先の取り方（本番は `SharedPreferences.getInstance`）。
+  /// 保存先の取り方（本番は `SharedPreferences.getInstance`）を受け取る。
   new(this._prefs);
 
   final Future<SharedPreferences> Function() _prefs;

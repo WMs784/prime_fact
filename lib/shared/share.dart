@@ -34,6 +34,8 @@ Future<ShareOutcome> shareText(
   } on MissingPluginException {
     await Clipboard.setData(ClipboardData(text: text));
     return ShareOutcome.copied;
+    // 次の行の on 節への ignore（dart format がここに置く）
+    // ignore: avoid_catching_errors -- share_plus は未対応のプラットフォームで UnimplementedError を投げる
   } on UnimplementedError {
     await Clipboard.setData(ClipboardData(text: text));
     return ShareOutcome.copied;

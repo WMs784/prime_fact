@@ -80,7 +80,7 @@ class _SlowFirstLoadRepo extends MemoryDailyRepository {
 /// [result] を返す share。null のときは未実装として [UnimplementedError] を投げる。
 Future<ShareResult> Function(ShareParams) _fakeShare(
   ShareResult? result, {
-  Object? error,
+  Exception? error,
 }) => (_) async {
   if (error != null) throw error;
   return result ?? (throw UnimplementedError());

@@ -150,9 +150,7 @@ class _CalculatorFormState extends State<CalculatorForm> {
             onChanged: (_) {
               if (_errorText != null) setState(() => _errorText = null);
             },
-            onSubmitted: (_) {
-              if (!isLoading) _calculate();
-            },
+            onSubmitted: isLoading ? null : (_) => _calculate(),
           ),
           // クリアは消すものがないときも置いておく（隠すと判定ボタンの位置が動くため）
           // 狭い画面や大きい文字では折り返す

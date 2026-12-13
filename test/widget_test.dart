@@ -525,7 +525,7 @@ void main() {
       PrimeFactApp(
         dependencies: AppDependencies(
           calculator: (_, _) async => fact('12', '2^2x3'),
-          share: (_, _) async => throw 'x',
+          share: (_, _) async => throw Exception('x'),
         ),
       ),
     );

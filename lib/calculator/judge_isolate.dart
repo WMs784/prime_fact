@@ -38,15 +38,17 @@ Future<Factorization> factorizeInIsolate(
   exit.listen((_) {
     // 正常終了でも通知は来る。メッセージは送信順に届くので、結果が先に処理される。
     // それでも完了していなければ、結果を送らずに終了したことになる
-    Future.microtask(() {
+    scheduleMicrotask(() {
       if (!done.isCompleted) {
         done.completeError(StateError('isolate exited without a result'));
       }
     });
   });
-  token.whenCancelled.then((_) {
-    if (!done.isCompleted) done.completeError(const CancelledException());
-  });
+  unawaited(
+    token.whenCancelled.then((_) {
+      if (!done.isCompleted) done.completeError(const CancelledException());
+    }),
+  );
   try {
     return await done.future;
   } finally {
