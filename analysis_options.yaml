@@ -49,6 +49,14 @@ linter:
     avoid_annotating_with_dynamic: true
     use_late_for_private_fields_and_variables: true
     unnecessary_async: true
+    use_decorated_box: true
+    avoid_classes_with_only_static_members: true
+    avoid_implementing_value_types: true
+    # 設定は AppDependencies で渡す。--dart-define などの環境値をコードから読まない
+    do_not_use_environment: true
+    # very_good_analysis では無効。StreamController などを閉じ忘れたら知らせる
+    close_sinks: true
+    prefer_expression_function_bodies: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

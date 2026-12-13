@@ -190,52 +190,50 @@ class _DailyPageState extends State<DailyPage> {
     ),
   );
 
-  Widget _play(AppLocalizations loc, DailyProgress progress) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(formatDateKey(widget.puzzle.dateKey), textAlign: TextAlign.center),
-        const SizedBox(height: 8),
-        _ElapsedText(
-          progress: progress,
-          now: widget.now,
-          style: Theme.of(context).textTheme.titleLarge,
+  Widget _play(AppLocalizations loc, DailyProgress progress) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(formatDateKey(widget.puzzle.dateKey), textAlign: TextAlign.center),
+      const SizedBox(height: 8),
+      _ElapsedText(
+        progress: progress,
+        now: widget.now,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      Text(loc.dailyMisses(progress.wrong), textAlign: TextAlign.center),
+      const SizedBox(height: 24),
+      Text(loc.dailyQuestion, textAlign: TextAlign.center),
+      const SizedBox(height: 8),
+      _number(context),
+      const SizedBox(height: 16),
+      TextField(
+        controller: _text,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 18),
+        maxLength: 6,
+        decoration: InputDecoration(
+          hintText: loc.dailyAnswerHint,
+          errorText: _errorText,
+          counterText: '',
         ),
-        Text(loc.dailyMisses(progress.wrong), textAlign: TextAlign.center),
-        const SizedBox(height: 24),
-        Text(loc.dailyQuestion, textAlign: TextAlign.center),
-        const SizedBox(height: 8),
-        _number(context),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _text,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.done,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18),
-          maxLength: 6,
-          decoration: InputDecoration(
-            hintText: loc.dailyAnswerHint,
-            errorText: _errorText,
-            counterText: '',
-          ),
-          onChanged: (_) {
-            if (_errorText != null) setState(() => _errorText = null);
-          },
-          onSubmitted: (_) => _submit(),
-        ),
-        const SizedBox(height: 8),
-        ElevatedButton(
-          onPressed: _controller.busy ? null : _submit,
-          child: Text(loc.dailySubmit, style: const TextStyle(fontSize: 20)),
-        ),
-        const SizedBox(height: 32),
-        _backHome(loc),
-      ],
-    );
-  }
+        onChanged: (_) {
+          if (_errorText != null) setState(() => _errorText = null);
+        },
+        onSubmitted: (_) => _submit(),
+      ),
+      const SizedBox(height: 8),
+      ElevatedButton(
+        onPressed: _controller.busy ? null : _submit,
+        child: Text(loc.dailySubmit, style: const TextStyle(fontSize: 20)),
+      ),
+      const SizedBox(height: 32),
+      _backHome(loc),
+    ],
+  );
 
   Widget _result(AppLocalizations loc, DailyProgress progress) {
     final streak = _controller.streak;

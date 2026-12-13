@@ -46,15 +46,13 @@ class PrimeFactApp extends StatelessWidget {
   final AppDependencies dependencies;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (context) => AppLocalizations.of(context)!.title,
-      theme: _buildTheme(Brightness.light),
-      darkTheme: _buildTheme(Brightness.dark),
-      debugShowCheckedModeBanner: false,
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: const [Locale('ja'), Locale('en')],
-      home: HomePage(dependencies: dependencies),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    onGenerateTitle: (context) => AppLocalizations.of(context)!.title,
+    theme: _buildTheme(Brightness.light),
+    darkTheme: _buildTheme(Brightness.dark),
+    debugShowCheckedModeBanner: false,
+    localizationsDelegates: appLocalizationsDelegates,
+    supportedLocales: const [Locale('ja'), Locale('en')],
+    home: HomePage(dependencies: dependencies),
+  );
 }
