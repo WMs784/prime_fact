@@ -4,7 +4,23 @@ set -e
 # git worktree からのコミットでは git が GIT_DIR などをフックに渡す。残っていると
 # Flutter が SDK ではなくこのリポジトリを見てバージョンを 0.0.0-unknown と判定し、
 # pub get が失敗するので、検査の前に消しておく。
+# ただし `git commit -a` や `git commit <path>` では、コミットする内容が GIT_INDEX_FILE の
+# 一時インデックスにあるので、ステージした内容を取り出すときのために控えておく。
+commit_index=${GIT_INDEX_FILE:-}
+case "$commit_index" in
+  '' | /*) ;;
+  *) commit_index="$PWD/$commit_index" ;; # フックはワークツリーの最上位で動く
+esac
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+
+# コミットするインデックスに対して git を実行する
+git_index() {
+  if [ -n "$commit_index" ]; then
+    GIT_INDEX_FILE="$commit_index" git "$@"
+  else
+    git "$@"
+  fi
+}
 
 echo "--- dart format ---"
 dart format --output=none --set-exit-if-changed . || {
@@ -15,6 +31,41 @@ echo ""
 
 echo "--- flutter analyze ---"
 flutter analyze
+echo ""
+
+# 以下の 2 つは CI でも落とす検査。ツールが無ければ飛ばし、判定は CI に任せる
+# （入れていない人のコミットまで止めないため）。
+# 作業ツリーではなく、コミットする内容（ステージした pubspec.yaml / lib / tool/deps）を
+# 一時フォルダに取り出して検査する。未追跡や未ステージのファイルで、関係ないコミットが
+# 「層が未割り当て」などで止まらないように
+staged=$(mktemp -d)
+trap 'rm -rf "$staged"' EXIT
+(
+  if [ -n "$commit_index" ]; then export GIT_INDEX_FILE="$commit_index"; fi
+  git ls-files -z -- pubspec.yaml lib tool/deps |
+    xargs -0 git checkout-index --prefix="$staged/" --
+)
+
+echo "--- dependency direction ---"
+PATH="$PATH:$HOME/.pub-cache/bin"
+if command -v lakos >/dev/null 2>&1; then
+  python3 "$staged/tool/deps/build.py" --check "$staged"
+  # 検査ロジックを変えたときだけ、そのテストも回す
+  if git_index diff --cached --name-only -- tool/deps | grep -q .; then
+    python3 -m unittest discover -s "$staged/tool/deps"
+  fi
+else
+  echo "Skipped: lakos not found (dart pub global activate lakos 2.0.7)"
+fi
+echo ""
+
+# 上限は .github/workflows/ci.yml の lizard と揃える
+echo "--- cyclomatic complexity ---"
+if command -v lizard >/dev/null 2>&1; then
+  lizard "$staged/lib" -l dart -x "*/lib/l10n/app_localizations*" -C 14 -w
+else
+  echo "Skipped: lizard not found (pip install lizard==1.26.0)"
+fi
 echo ""
 
 echo "--- flutter test ---"

@@ -46,6 +46,7 @@ jobs:
       - name: Check cyclomatic complexity
         run: |
           pip install lizard==1.26.0
+          # 上限は .githooks/pre-commit と揃える
           lizard lib -l dart -x "lib/l10n/app_localizations*" -C 14 -w
 
       # 順序をランダムにして、テスト間で状態が漏れていれば気づけるようにする。
