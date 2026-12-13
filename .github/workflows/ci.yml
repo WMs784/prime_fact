@@ -12,6 +12,10 @@ concurrency:
 permissions:
   contents: read
 
+# Flutter のバージョンは ci.yml / pages.yml / mutation.yml で揃える
+env:
+  FLUTTER_VERSION: "3.50.0"
+
 jobs:
   analyze-and-test:
     name: Analyze & Test
@@ -22,7 +26,7 @@ jobs:
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
-          flutter-version: "3.50.0"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
@@ -65,7 +69,7 @@ jobs:
       # lakos を入れるために dart が要る（pub get は不要）
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
-          flutter-version: "3.50.0"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
@@ -83,7 +87,7 @@ jobs:
     name: Build Android (debug)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: analyze-and-test
+    # テストの結果を使わないので待たずに並列で走らせる（最長の経路を短くするため）
     steps:
       - uses: actions/checkout@v7
 
@@ -92,9 +96,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Gradle の依存とラッパーをキャッシュする。setup-java の cache: gradle はキーが
+      # android/*.gradle などのハッシュだけで、pub のプラグイン（pubspec.lock）や Flutter の
+      # Gradle プラグイン（SDK 側）が変わってもキャッシュが更新されない。setup-gradle は実行ごとに
+      # 中身を見て保存し直すので、そのずれが起きない（保存は master への push だけで、PR は読むだけ）
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
-          flutter-version: "3.50.0"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
@@ -108,13 +118,14 @@ jobs:
     name: Build Web
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: analyze-and-test
+    # master への push では pages.yml が同じ条件で Web をビルドするので、PR でだけ走らせる
+    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
-          flutter-version: "3.50.0"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
