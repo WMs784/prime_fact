@@ -39,5 +39,16 @@ linter:
     parameter_assignments: false
     lines_longer_than_80_chars: false
 
+    # very_good_analysis に入っていないルールを足す
+    # main を持つファイル（lib/main.dart とテスト）で、使われていないトップレベルの宣言を見つける。
+    # lib/ の他のファイルは対象外
+    unreachable_from_main: true
+    unsafe_variance: true
+    avoid_futureor_void: true
+    no_runtimeType_toString: true
+    avoid_annotating_with_dynamic: true
+    use_late_for_private_fields_and_variables: true
+    unnecessary_async: true
+
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

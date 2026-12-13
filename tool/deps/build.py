@@ -16,6 +16,10 @@
 lib/ 直下のフォルダ（機能: calculator, history など）同士の循環も見る。ファイル単位では循環が
 なくても、calculator -> history と history -> calculator の import が両方あると、2 つの機能は
 分けられなくなる。--check はこれでも失敗する。
+
+--check は、Widget に依存してはいけないファイル（純粋ロジック・状態・保存・集計の層と共通部品）が
+UI のパッケージ（material_ui / cupertino_ui / flutter の foundation と services 以外）を
+import していても失敗する。コントローラーや Repository を Widget なしでテストできるようにするため。
 """
 
 import html
@@ -80,6 +84,16 @@ LAYERS = [
 # どの層からも使ってよい。図には描かず、ここから他のファイルへの import だけを違反として見る。
 SHARED = ["language", "date_key", "share", "links", "best_effort", "load_result"]
 UNASSIGNED = -2  # 割り当てのないファイル（新しく足したものなど）
+
+# UI のパッケージを import してはいけない層（0: 純粋ロジック、1: 状態・保存・集計、-1: 共通部品）
+UI_FREE_LEVELS = {0, 1, -1}
+# Flutter のライブラリのうち、Widget に依存しないので使ってよいもの
+NON_UI_FLUTTER = {"foundation.dart", "services.dart"}
+# 上の層の中で、理由があって UI のパッケージを使ってよいファイル
+UI_ALLOWED = {
+    "share": "originOf が共有ボタンの BuildContext から画面上の位置を求める",
+}
+_IMPORT = re.compile(r"""^\s*(?:import|export)\s+['"]([^'"]+)['"]""", re.MULTILINE)
 
 
 def run(cmd, cwd):
@@ -255,13 +269,51 @@ def metrics_table(lib_m, all_m):
     )
 
 
+def is_ui_import(uri):
+    """Widget に依存する（UI の）ライブラリの import か。"""
+    if uri.startswith(("package:material_ui/", "package:cupertino_ui/")):
+        return True
+    if uri.startswith("package:flutter/"):
+        return uri.removeprefix("package:flutter/") not in NON_UI_FLUTTER
+    return False
+
+
+def ui_imports(sources, level):
+    """UI に依存してはいけないファイルの、UI の import の一覧 (ファイル, URI)。
+
+    sources はファイル名（拡張子なし）から Dart のソースへの dict。
+    """
+    return sorted(
+        (name, uri)
+        for name, src in sources.items()
+        if level.get(name) in UI_FREE_LEVELS and name not in UI_ALLOWED
+        for uri in _IMPORT.findall(src)
+        if is_ui_import(uri)
+    )
+
+
+def read_sources(root):
+    """root/lib の Dart ファイル（ステージ済みなので l10n を含まない）のソース。"""
+    return {p.stem: p.read_text(encoding="utf-8") for p in (root / "lib").rglob("*.dart")}
+
+
 def check(repo):
     """PR 用の検査。依存の向きの違反があれば 1 を返す（graphviz は要らない）。"""
     with tempfile.TemporaryDirectory() as tmp:
         lib_dir = Path(tmp) / "prime_fact"
         stage(repo, lib_dir, with_test=False)
         data = lakos_json(lib_dir)
-    _, _, _, violations, unassigned = classify(data)
+        sources = read_sources(lib_dir)
+    _, level, _, violations, unassigned = classify(data)
+    ui = ui_imports(sources, level)
+    for n, uri in ui:
+        print(f"::error::Widget に依存しない層からの UI の import: {n} -> {uri}")
+    if ui:
+        print(
+            "純粋ロジック・状態・保存・集計の層と共通部品は、Widget なしでテストできるように、"
+            "UI のパッケージを import できません（flutter の foundation と services は使えます）。"
+            "UI が要る処理は画面・部品の層に置いてください。"
+        )
     for n in unassigned:
         print(f"::error::層が未割り当て: {n}（tool/deps/build.py の LAYERS か SHARED に追記）")
     for a, b in violations:
@@ -284,7 +336,7 @@ def check(repo):
             "逆（下から上、共通部品から他のファイル）は使えません。"
             "ルールは tool/deps/build.py の LAYERS / SHARED にあります。"
         )
-    if violations or cyclic or unassigned or folder_cyclic:
+    if violations or cyclic or unassigned or folder_cyclic or ui:
         return 1
     print(f"OK: {data['metrics']['numNodes']} ファイル、違反なし")
     return 0

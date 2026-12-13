@@ -105,7 +105,7 @@ void main() {
     expect(repo.saved.last, ['12', '7']);
   });
 
-  test('cannot be changed from outside', () async {
+  test('cannot be changed from outside', () {
     final c = make(_History(() async => const Loaded([])));
     unawaited(c.load());
     expect(() => c.history.add(_entry('1')), throwsUnsupportedError);
