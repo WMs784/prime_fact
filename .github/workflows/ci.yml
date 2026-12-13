@@ -95,8 +95,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          # Gradle の依存とラッパーをキャッシュする
-          cache: gradle
+
+      # Gradle の依存とラッパーをキャッシュする。setup-java の cache: gradle はキーが
+      # android/*.gradle などのハッシュだけで、pub のプラグイン（pubspec.lock）や Flutter の
+      # Gradle プラグイン（SDK 側）が変わってもキャッシュが更新されない。setup-gradle は実行ごとに
+      # 中身を見て保存し直すので、そのずれが起きない（保存は master への push だけで、PR は読むだけ）
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
