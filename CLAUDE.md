@@ -76,6 +76,7 @@ git config core.hooksPath .githooks
 
 - **Lint**: `very_good_analysis`（`analysis_options.yaml`）に、入っていないルール（`unreachable_from_main` など）を足している。`flutter analyze` が CI とプリコミットで警告ゼロを要求する
 - **CI の補足**: テストは `--test-randomize-ordering-seed random` で毎回順序を変えて回す（テスト間で状態が漏れると落ちる。ログの seed で再現できる）。`flutter pub get --enforce-lockfile` で `pubspec.lock` と違う解決を止める。Actions はすべてコミットの SHA で固定し（Dependabot が更新する）、`checkout` は `persist-credentials: false`
+- **CI のファイルの lint**: CI の `lint-ci-files` が、ワークフローを `actionlint`（`run:` の中は shellcheck）と `zizmor`（セキュリティ）で、`mutation_test/run.sh` と `.githooks/pre-commit` を `shellcheck` で、`tool/` の Python を `ruff`（`check` と `format --check`。設定は `ruff.toml`。手元の Python 3.9 でも動くよう `py39` 向け）で検査する。ツールのバージョンは `ci.yml` に直書きで、Dependabot は上げないので手で更新する
 - **Codecov**: CI の `flutter test --coverage` の結果を `codecov/codecov-action` で送る。リポジトリの Secrets に `CODECOV_TOKEN` が必要。設定は `codecov.yml`。`codecov/patch`（PR で変更した行の 90% 以上）は master の必須チェック
 - **Complexity**: CI の `lizard` が `lib/` の関数ごとの循環的複雑度（CCN）を測り、14 を超えると落とす。手元では `pip install lizard` のあと `lizard lib -l dart -x "lib/l10n/app_localizations*" -C 14 -w`。上限は現状の最大の 14（`triviaFor`）に合わせており、関数を整理したら下げていく。IBM などが推奨する 10 は目標で、10 超の関数が 5 つある
 

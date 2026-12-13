@@ -12,9 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 # `import build` だと、pip の build パッケージやリポジトリの build/ とぶつかるので、パスで読み込む
-_spec = importlib.util.spec_from_file_location(
-    "deps_build", Path(__file__).with_name("build.py")
-)
+_spec = importlib.util.spec_from_file_location("deps_build", Path(__file__).with_name("build.py"))
 build = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(build)
 
@@ -103,9 +101,7 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(violations, [])
 
     def test_unassigned_file_is_reported_and_not_a_violation(self):
-        edges, violations, unassigned = kinds(
-            graph(("new_file", "judge"), ("main", "new_file"))
-        )
+        edges, violations, unassigned = kinds(graph(("new_file", "judge"), ("main", "new_file")))
         self.assertEqual(unassigned, ["new_file"])
         self.assertEqual(violations, [])
         self.assertEqual(edges, {})
@@ -289,12 +285,13 @@ class UiImportsTest(unittest.TestCase):
 class CheckTest(unittest.TestCase):
     def run_check(self, data, sources=None):
         out = io.StringIO()
-        with mock.patch.object(build, "stage"), mock.patch.object(
-            build, "lakos_json", return_value=data
-        ), mock.patch.object(
-            build, "read_sources", return_value=sources or {}
-        ), contextlib.redirect_stdout(out):
-            code = build.check(Path("."))
+        with (
+            mock.patch.object(build, "stage"),
+            mock.patch.object(build, "lakos_json", return_value=data),
+            mock.patch.object(build, "read_sources", return_value=sources or {}),
+            contextlib.redirect_stdout(out),
+        ):
+            code = build.check(Path())
         return code, out.getvalue()
 
     def test_clean_graph_passes(self):
