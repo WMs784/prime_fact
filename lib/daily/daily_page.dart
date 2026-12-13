@@ -180,9 +180,7 @@ class _DailyPageState extends State<DailyPage> {
           Text(loc.dailyLoadFailed, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           ElevatedButton(
-            onPressed: () {
-              unawaited(_controller.load());
-            },
+            onPressed: _controller.load,
             child: Text(loc.dailyRetry),
           ),
           const SizedBox(height: 12),
@@ -281,9 +279,7 @@ class _DailyPageState extends State<DailyPage> {
         const SizedBox(height: 24),
         Builder(
           builder: (buttonContext) => ElevatedButton.icon(
-            onPressed: () {
-              unawaited(_share(loc, progress, originOf(buttonContext)));
-            },
+            onPressed: () => _share(loc, progress, originOf(buttonContext)),
             icon: const Icon(Icons.share),
             label: Text(loc.dailyShare),
           ),
