@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prime_fact/calculator/calculator.dart';
@@ -151,7 +153,7 @@ class _CalculatorFormState extends State<CalculatorForm> {
               if (_errorText != null) setState(() => _errorText = null);
             },
             onSubmitted: (_) {
-              if (!isLoading) _calculate();
+              if (!isLoading) unawaited(_calculate());
             },
           ),
           // クリアは消すものがないときも置いておく（隠すと判定ボタンの位置が動くため）

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:prime_fact/daily/daily_progress.dart';
 import 'package:prime_fact/daily/daily_repository.dart';
@@ -34,7 +36,7 @@ class _DailyRecordsPageState extends State<DailyRecordsPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -70,7 +72,7 @@ class _DailyRecordsPageState extends State<DailyRecordsPage> {
             ElevatedButton(
               onPressed: () {
                 setState(() => _loadFailed = false);
-                _load();
+                unawaited(_load());
               },
               child: Text(loc.dailyRetry),
             ),

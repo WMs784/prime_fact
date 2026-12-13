@@ -282,7 +282,7 @@ class _DailyPageState extends State<DailyPage> {
         Builder(
           builder: (buttonContext) => ElevatedButton.icon(
             onPressed: () {
-              _share(loc, progress, originOf(buttonContext));
+              unawaited(_share(loc, progress, originOf(buttonContext)));
             },
             icon: const Icon(Icons.share),
             label: Text(loc.dailyShare),

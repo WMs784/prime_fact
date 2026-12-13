@@ -6,14 +6,14 @@ library;
 
 import 'package:prime_fact/shared/date_key.dart';
 
-/// 最小の素因数 [p] の範囲と、出題の割合（合計 100）。
+/// 最小の素因数 `p` の範囲と、出題の割合（合計 100）。
 const _tiers = <({int minP, int maxP, int weight})>[
   (minP: 7, maxP: 13, weight: 50), // 易
   (minP: 17, maxP: 31, weight: 35), // 中
   (minP: 37, maxP: 53, weight: 15), // 難
 ];
 
-/// もう一方の素因数 [q] の上限。n が高々 5 桁（約 1.6 万）に収まる。
+/// もう一方の素因数 `q` の上限。n が高々 5 桁（約 1.6 万）に収まる。
 const _maxQ = 293;
 
 final List<int> _primes = _sieve(_maxQ);

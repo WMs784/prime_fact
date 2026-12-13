@@ -35,16 +35,8 @@ linter:
     public_member_api_docs: false
     # 永続化・共有・URL 起動などの失敗は種類を問わず握りつぶして継続する設計
     avoid_catches_without_on_clauses: false
-    avoid_catching_errors: false
-    # UI コールバックからの fire-and-forget を許容する
-    discarded_futures: false
-    unawaited_futures: false
     # 素数判定などアルゴリズム内で引数を更新するほうが読みやすい
     parameter_assignments: false
-    # テストで Exception 以外を投げて異常系を確かめている
-    only_throw_errors: false
-    avoid_positional_boolean_parameters: false
-    comment_references: false
     lines_longer_than_80_chars: false
 
 # Additional information about this file can be found at

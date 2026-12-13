@@ -5,7 +5,7 @@
 /// `lib/calculator/spoken.dart`）。
 library;
 
-/// 素因数 [prime] の [exponent] 乗。
+/// 素因数 `prime` の `exponent` 乗。
 typedef PrimePower = ({BigInt prime, int exponent});
 
 final _powerPattern = RegExp(r'^(\d+)(?:\^(\d+))?$');
@@ -50,7 +50,7 @@ class Factorization {
 
   /// `2^2x3` の形（整形前の素の数字）。
   ///
-  /// 履歴の保存形式でもある。変えるときは [fromNotation] で旧形式も読めるようにすること。
+  /// 履歴の保存形式でもある。変えるときは [Factorization.fromNotation] で旧形式も読めるようにすること。
   String get notation => factors
       .map((f) => f.exponent == 1 ? '${f.prime}' : '${f.prime}^${f.exponent}')
       .join('x');

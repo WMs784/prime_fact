@@ -18,7 +18,7 @@ abstract interface class DailyRepository {
 
 /// `shared_preferences` に、日ごとのキー `daily_<yyyyMMdd>` で保存する [DailyRepository]。
 class PrefsDailyRepository implements DailyRepository {
-  /// [prefs] は保存先の取り方（本番は `SharedPreferences.getInstance`）。
+  /// 保存先の取り方（本番は `SharedPreferences.getInstance`）を受け取る。
   new(this._prefs);
 
   final Future<SharedPreferences> Function() _prefs;
