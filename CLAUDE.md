@@ -76,6 +76,7 @@ git config core.hooksPath .githooks
 
 - **Lint**: `very_good_analysis`（`analysis_options.yaml`）に、入っていないルール（`unreachable_from_main` など）を足している。`flutter analyze` が CI とプリコミットで警告ゼロを要求する
 - **CI の補足**: テストは `--test-randomize-ordering-seed random` で毎回順序を変えて回す（テスト間で状態が漏れると落ちる。ログの seed で再現できる）。`flutter pub get --enforce-lockfile` で `pubspec.lock` と違う解決を止める。Actions はすべてコミットの SHA で固定し（Dependabot が更新する）、`checkout` は `persist-credentials: false`
+- **Web とリリースビルドの検査**: 計算のロジックのテスト（`ci.yml` の `build-web` に書いたファイル）は PR ごとに Chrome でも走らせる（`flutter test --platform chrome test/judge_test.dart` など）。JavaScript では `int` / `BigInt` の実装が VM と違うため。Isolate を使うテストは `@TestOn('vm')` を付けて別ファイル（`test/judge_isolate_test.dart`）に置く。master への push では、署名なしの `flutter build appbundle --release` も回す
 - **CI のファイルの lint**: CI の `lint-ci-files` が、ワークフローを `actionlint`（`run:` の中は shellcheck。イメージは digest で固定）で、ワークフローと `dependabot.yml` を `zizmor`（セキュリティ）で、`mutation_test/run.sh` と `.githooks/pre-commit` を `shellcheck` で、`tool/` の Python を `ruff`（`check` と `format --check`。設定は `ruff.toml`。手元の Python 3.9 でも動くよう `py39` 向け）で検査する。ツールのバージョンは `ci.yml` に直書きで、Dependabot は上げないので手で更新する
 - **Codecov**: CI の `flutter test --coverage` の結果を `codecov/codecov-action` で送る。リポジトリの Secrets に `CODECOV_TOKEN` が必要。設定は `codecov.yml`。`codecov/patch`（PR で変更した行の 90% 以上）は master の必須チェック
 - **Complexity**: CI の `lizard` が `lib/` の関数ごとの循環的複雑度（CCN）を測り、14 を超えると落とす。手元では `pip install lizard` のあと `lizard lib -l dart -x "lib/l10n/app_localizations*" -C 14 -w`。上限は現状の最大の 14（`triviaFor`）に合わせており、関数を整理したら下げていく。IBM などが推奨する 10 は目標で、10 超の関数が 5 つある
@@ -158,7 +159,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 4. **DailyBanner** / `DailyBannerController` → **DailyPage** / `DailyController`: 「今日の素因数分解」
 
 ### Algorithm Implementation
-- Primality: Miller-Rabin with fixed witnesses (deterministic below 3.3×10^24, error < 4^-20 for 30 digits)
+- Primality: Miller-Rabin with fixed witnesses (deterministic below 3.3×10^24, error < 4^-20 for 30 digits)。`BigInt.modPow` は dart2js で誤った値を返すことがあるので使わず、自前の `_modPow` を使う
 - Factorization: Pollard-Brent rho on `BigInt`, recursing on found factors
 - Supports integers up to 30 digits
 - Returns formatted results with Japanese/English localization
@@ -215,7 +216,8 @@ The app supports Japanese and English:
 - 待たない Future（`discarded_futures` / `unawaited_futures` が有効）: 呼ぶだけのコールバックは関数をそのまま渡すかアロー関数（`onPressed: _calculate`、`() => _share(...)`）。`unawaited()` は `initState` や、複数の文・条件があるブロックの中だけで使う
 
 ### Testing
-- `test/judge_test.dart`: primality (Carmichael numbers, strong pseudoprimes), factorization (prime powers, trial-division boundary, ~30-digit semiprime), trivial inputs, `Factorization` round trip through the real `compute` isolate, `factorizeAsync` / `factorizeInIsolate`（同期版と同じ結果・制御を返すこと・中止）
+- `test/judge_test.dart`: primality (Carmichael numbers, strong pseudoprimes), factorization (prime powers, trial-division boundary, ~30-digit semiprime), trivial inputs, `factorizeAsync`（同期版と同じ結果・制御を返すこと・中止）。Chrome でも走る
+- `test/judge_isolate_test.dart`: `Factorization` round trip through the real `compute` isolate, `factorizeInIsolate`（同期版と同じ結果・中止・異常終了）。VM だけ
 - `test/trivia_test.dart`: each special-number category and near-miss numbers (e.g. 121, 120, 15)
 - `test/factorization_test.dart`: `isPrime` / `isComposite`、`notation`、`fromNotation`（素数・1 以下、30 桁、往復、壊れた記法は `FormatException`）
 - `test/result_text_test.dart`: 見出し（豆知識が優先、全種類の豆知識の文言）、結果の行（合成数・素数・1 以下）、表示時の言語に従うこと、数の整形と指数の除外、負の数、折り返し位置

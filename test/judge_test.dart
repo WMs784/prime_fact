@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'dart:isolate';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prime_fact/calculator/factorization.dart';
 import 'package:prime_fact/calculator/judge.dart';
-import 'package:prime_fact/calculator/judge_isolate.dart';
 
 /// 比べやすい形（n と記法）にする。
 (BigInt, String) _key(Factorization f) => (f.n, f.notation);
@@ -20,15 +17,7 @@ String factorsOf(String n) {
   return f.notation;
 }
 
-/// 結果もエラーも送らずに終わる Isolate の入口（異常終了の代わり）。
-void _silentEntry((SendPort, BigInt) args) {}
-
 void main() {
-  test('Factorization survives the real compute isolate round trip', () async {
-    final result = await compute(factorizeSync, BigInt.from(12));
-    expect(_key(result), (BigInt.from(12), '2^2x3'));
-  });
-
   group('factorizeAsync', () {
     // 14 桁 x 14 桁。同期だと数秒かかる重い入力
     final heavy =
@@ -51,8 +40,9 @@ void main() {
         const Duration(milliseconds: 1),
         (_) => ticks++,
       );
-      // 区切りを 0 にして、短い計算でも毎回の区切りで制御が戻るようにする
-      final n = BigInt.parse('999999999989') * BigInt.parse('999999999989');
+      // 区切りを 0 にして、短い計算でも毎回の区切りで制御が戻るようにする。
+      // ブラウザのタイマーは 1 回に約 4ms かかるので、区切りの回数が少なく済む大きさにする
+      final n = BigInt.from(1000000007) * BigInt.from(998244353);
       await factorizeAsync(n, CancelToken(), slice: Duration.zero);
       timer.cancel();
       expect(ticks, greaterThan(0));
@@ -72,42 +62,6 @@ void main() {
       final token = CancelToken()..cancel();
       await expectLater(
         factorizeAsync(BigInt.from(12), token),
-        throwsA(isA<CancelledException>()),
-      );
-    });
-  });
-
-  group('factorizeInIsolate', () {
-    test('gives the same result as factorizeSync', () async {
-      final n = BigInt.parse('1000000007000000063');
-      expect(
-        _key(await factorizeInIsolate(n, CancelToken())),
-        _key(factorizeSync(n)),
-      );
-    });
-
-    test('kills the isolate and throws when cancelled', () async {
-      final heavy =
-          BigInt.parse('99999999999971') * BigInt.parse('99999999999973');
-      final token = CancelToken();
-      Timer(const Duration(milliseconds: 50), token.cancel);
-      await expectLater(
-        factorizeInIsolate(heavy, token),
-        throwsA(isA<CancelledException>()),
-      );
-    });
-
-    test('fails instead of hanging when the isolate exits silently', () async {
-      await expectLater(
-        factorizeInIsolate(BigInt.from(12), CancelToken(), entry: _silentEntry),
-        throwsA(isA<StateError>()),
-      );
-    });
-
-    test('an already cancelled token never starts', () async {
-      final token = CancelToken()..cancel();
-      await expectLater(
-        factorizeInIsolate(BigInt.from(12), token),
         throwsA(isA<CancelledException>()),
       );
     });
