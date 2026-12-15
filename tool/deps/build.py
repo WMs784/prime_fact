@@ -46,6 +46,7 @@ LAYERS = [
             "daily_records_page",
             "history_page",
             "calculator_form",
+            "operator_bar",
         ],
     ),
     (
@@ -69,6 +70,7 @@ LAYERS = [
         0,
         "純粋ロジック",
         [
+            "expression",
             "factorization",
             "judge",
             "judge_isolate",
@@ -91,7 +93,7 @@ UI_FREE_LEVELS = {0, 1, -1}
 UI_PACKAGES = {"material_ui", "cupertino_ui", "styled_text", "flutter_localizations"}
 # Widget を提供しないパッケージ。pubspec.yaml の dependencies は、flutter 以外のどれも
 # UI_PACKAGES かここのどちらかに入れる（入っていないとテストが落ちる。検査の漏れを防ぐため）
-NON_UI_PACKAGES = {"intl", "share_plus", "shared_preferences", "url_launcher"}
+NON_UI_PACKAGES = {"intl", "petitparser", "share_plus", "shared_preferences", "url_launcher"}
 # Flutter のライブラリのうち、Widget に依存しないので使ってよいもの
 NON_UI_FLUTTER = {"foundation.dart", "services.dart"}
 # 上の層の中で、理由があって UI のパッケージを使ってよいファイル

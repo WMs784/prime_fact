@@ -21,8 +21,11 @@ String spokenResult(
 }) {
   final units =
       effectiveStyle(numberStyle, ja: isJapanese(loc)) == NumberStyle.units;
-  String number(BigInt v) =>
-      units ? formatDigits('$v', NumberStyle.units, ja: true) : '$v';
+  String number(BigInt v) {
+    if (!units) return '$v';
+    final digits = formatDigits('${v.abs()}', NumberStyle.units, ja: true);
+    return v.isNegative ? '-$digits' : digits;
+  }
 
   final n = number(f.n);
   final header = '$n${resultHeader(loc, f, trivia)}';

@@ -29,6 +29,7 @@ void main() {
     expect(output, isA<CalculatedOutput>());
     expect((output! as CalculatedOutput).factorization, same(result));
     expect((output as CalculatedOutput).trivia, isNull);
+    expect(output.expression, isNull);
     expect(returned, same(result));
     expect(seen, BigInt.from(60));
   });
@@ -38,6 +39,13 @@ void main() {
     addTearDown(c.dispose);
     await c.calculate(BigInt.from(6));
     expect((c.output! as CalculatedOutput).trivia, Trivia.perfect);
+  });
+
+  test('the expression is kept with the result', () async {
+    final c = _make((n, cancel) async => fact('6', '2x3'));
+    addTearDown(c.dispose);
+    await c.calculate(BigInt.from(6), expression: '2*3');
+    expect((c.output! as CalculatedOutput).expression, '2*3');
   });
 
   test('a failure shows the failed text and leaves no history', () async {

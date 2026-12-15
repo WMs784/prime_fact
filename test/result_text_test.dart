@@ -128,4 +128,32 @@ void main() {
       ]);
     });
   });
+
+  group('expressionLine', () {
+    test('shows × and formats only the value', () {
+      final value = BigInt.from(1234567);
+      expect(
+        expressionLine(en, '1234566+1*1', value, NumberStyle.comma),
+        '1234566+1×1 = 1,234,567',
+      );
+      expect(
+        expressionLine(ja, '1234566+1', value, NumberStyle.units),
+        '1234566+1 = 123万4567',
+      );
+      expect(expressionLine(en, '3-5', BigInt.from(-2), plain), '3-5 = -2');
+    });
+
+    test('breakable adds break points before operators only', () {
+      expect(
+        expressionLine(
+          en,
+          '2*3+4^4-1',
+          BigInt.from(261),
+          plain,
+          breakable: true,
+        ),
+        '2\u200B×3\u200B+4^4\u200B-1 = 261',
+      );
+    });
+  });
 }
