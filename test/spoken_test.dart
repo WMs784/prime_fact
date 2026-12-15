@@ -79,6 +79,13 @@ void main() {
       },
     );
 
+    test('a negative number keeps its sign with units', () {
+      expect(
+        spokenResult(ja, fact('-12345'), null, numberStyle: NumberStyle.units),
+        '-1万2345は素数ではありません',
+      );
+    });
+
     test('units style is read with units in Japanese only', () {
       const units = NumberStyle.units;
       expect(

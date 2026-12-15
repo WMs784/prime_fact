@@ -25,6 +25,30 @@ String _triviaHeader(AppLocalizations loc, Trivia trivia) => switch (trivia) {
   Trivia.twinPrime => loc.isTwinPrime,
 };
 
+/// [v] を [style] で整形する。負の数は符号を先頭に付ける。
+String _number(AppLocalizations loc, BigInt v, NumberStyle style) {
+  final digits = formatDigits('${v.abs()}', style, ja: isJapanese(loc));
+  return v.isNegative ? '-$digits' : digits;
+}
+
+/// 式を入力したとき、結果の前に出す行（例: `2×3+4^4 = 262`）。
+///
+/// 式 [expression] は入力のまま出し、値 [value] だけを [style] で整形する。[breakable] なら
+/// 演算子の直前でも折り返せるようにする（数字の途中では折り返さない）。
+String expressionLine(
+  AppLocalizations loc,
+  String expression,
+  BigInt value,
+  NumberStyle style, {
+  bool breakable = false,
+}) {
+  final shown = expression.replaceAll('*', '×');
+  final left = breakable
+      ? shown.replaceAllMapped(RegExp('[+×-]'), (m) => '$_breakable${m[0]}')
+      : shown;
+  return '$left = ${_number(loc, value, style)}';
+}
+
 /// 結果欄・コピー・共有・履歴に出す行。1 行目は見出し、合成数なら 2 行目に因数分解
 /// （例: `60は素数ではありません` / `60=2^2x3x5`）。
 ///
@@ -41,10 +65,7 @@ List<String> resultLines(
   NumberStyle style, {
   bool breakable = false,
 }) {
-  final ja = isJapanese(loc);
-  String number(BigInt v) => v.isNegative
-      ? '-${formatDigits('${-v}', style, ja: ja)}'
-      : formatDigits('$v', style, ja: ja);
+  String number(BigInt v) => _number(loc, v, style);
 
   final n = number(f.n);
   final header = '$n${resultHeader(loc, f, trivia)}';

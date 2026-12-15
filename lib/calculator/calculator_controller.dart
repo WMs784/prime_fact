@@ -12,12 +12,15 @@ sealed class CalculatorOutput {
 
 /// 計算に成功した結果。コピー・共有の対象になる。
 class CalculatedOutput extends CalculatorOutput {
-  const new(this.factorization, this.trivia);
+  const new(this.factorization, this.trivia, {this.expression});
 
   final Factorization factorization;
 
   /// 素数/合成数の見出しの代わりに出す豆知識。なければ null。
   final Trivia? trivia;
+
+  /// 入力した式（正規化したもの）。数だけの入力なら null。
+  final String? expression;
 }
 
 /// 計算に失敗した。コピー・共有の対象にしない。
@@ -52,9 +55,9 @@ class CalculatorController extends ChangeNotifier {
   /// 計算中なら中止する。
   void cancel() => _cancel?.cancel();
 
-  /// [n] を因数分解して結果欄に反映する。成功したときだけ結果を返す
+  /// [n]（[expression] はその元の式）を因数分解して結果欄に反映する。成功したときだけ結果を返す
   /// （失敗・中止・破棄後は null。中止では直前の結果をそのまま残す）。履歴に残すかは呼び出し側が決める。
-  Future<Factorization?> calculate(BigInt n) async {
+  Future<Factorization?> calculate(BigInt n, {String? expression}) async {
     // 計算中の再呼び出しは受け付けない（先に終わった方が計算中の状態と中止を消してしまうため）
     if (_isLoading) return null;
     final cancel = CancelToken();
@@ -81,7 +84,7 @@ class CalculatorController extends ChangeNotifier {
       notifyListeners();
       return null;
     }
-    _output = CalculatedOutput(result, triviaFor(n));
+    _output = CalculatedOutput(result, triviaFor(n), expression: expression);
     notifyListeners();
     return result;
   }

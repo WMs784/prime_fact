@@ -11,6 +11,7 @@ A Flutter app that factorizes a positive integer into primes. Supports Japanese 
 ## 機能 / Features
 
 - 30 桁以下の正の整数を素因数分解
+- `2*3+4^4` のような式 (`+ - * ^ ( )`) を入力すると、計算した値を素因数分解
 - 入力が素数の場合はその旨を表示
 - 計算履歴の保存・表示
 - 日本語 / 英語 (端末の言語設定に従う)
@@ -22,7 +23,7 @@ A Flutter app that factorizes a positive integer into primes. Supports Japanese 
 
 ## 使い方 / Usage
 
-1. 入力欄に 30 桁以下の正の整数を入力する
+1. 入力欄に 30 桁以下の正の整数か式を入力する (演算子は入力欄の下のボタンでも入力できる)
 2. 「calculate」ボタンを押す
 3. 素因数分解の結果 (素数の場合はその旨) が表示される
 4. 過去の計算はドロワーの「履歴」から確認できる

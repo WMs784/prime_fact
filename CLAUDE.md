@@ -89,18 +89,18 @@ git config core.hooksPath .githooks
 行カバレッジでは見えない「テストが挙動の変化を検出できるか」を `mutation_test`（dev 依存）で測る。ソースを 1 箇所ずつ書き換え（`==`→`!=`、`+`→`-` など）、対応するテストが落ちれば検出とみなす。
 
 ```bash
-mutation_test/run.sh              # judge / trivia / number_style / daily_puzzle / date_key / daily_stats / spoken / factorization / result_text を順に実行
+mutation_test/run.sh              # judge / trivia / number_style / daily_puzzle / date_key / daily_stats / spoken / factorization / result_text / expression を順に実行
 mutation_test/run.sh trivia       # 1 ファイルだけ
 ```
 
-- 対象は UI に依存しない純粋ロジックの 9 ファイルだけ（`mutation_test/<name>.xml`。変異ごとに `flutter test test/<name>_test.dart` を走らせる）。UI を含めると 1 変異ごとの時間が桁違いに増える
+- 対象は UI に依存しない純粋ロジックの 10 ファイルだけ（`mutation_test/<name>.xml`。変異ごとに `flutter test test/<name>_test.dart` を走らせる）。UI を含めると 1 変異ごとの時間が桁違いに増える
 - 全体で約 20 分（`judge.dart` が大半）。PR ごとには回さず、`.github/workflows/mutation.yml`（master への push（`lib/` `test/` `mutation_test/` `pubspec.*` の変更時だけ）、手動）で実行する。マージのゲートではなく、マージ後の事後検知。レポートは `mutation-test-report/`（HTML）と CI のアーティファクト
 - ルールは組み込みから「数の負数化」を除いた `mutation_test/rules.xml`（Dart の `%` は常に非負なので素数リスト等で等価変異になるため）
 - 無限ループになる変異は 30 秒でタイムアウトする（テストが止めたので検出済み）。ループ条件は変異対象から外している
 - **合否は検出率ではなく「生き残り数」で決める**（`run.sh` の `max_survivors`）。ツールはタイムアウトも未検出に数えるので検出率では判定できない。生き残り = 未検出 - タイムアウト。基準値は `judge` が 1、他は 0（どれも結果が変わらない等価変異）。基準値を上げるときは、増えた変異が等価変異である理由を PR に書く
 - 検出できない等価変異（性能だけの分岐、実時間の境界など）は、各 XML の `<exclude>` に**コードの正規表現**で理由付きで除外している（行番号ではない）。組み込みの `if` ルールは前の空白から `{` までを 1 つの変異にするので、正規表現も `\s` で始めて `{` まで含める。行がずれても追従するが、コードを書き換えて正規表現が合わなくなると等価変異が生き残り、基準値を超えて失敗する
 - 数を確認するだけなら `dart run mutation_test -d --rules mutation_test/rules.xml mutation_test/<name>.xml`（dry run。テストは走らない）
-- `judge.dart` / `factorization.dart` / `trivia.dart` / `number_style.dart` / `result_text.dart` / `spoken.dart` / `daily_*.dart` を変更したら、該当ファイルで `mutation_test/run.sh <name>` を回して生き残りを確認する
+- `judge.dart` / `factorization.dart` / `trivia.dart` / `number_style.dart` / `result_text.dart` / `spoken.dart` / `expression.dart` / `daily_*.dart` を変更したら、該当ファイルで `mutation_test/run.sh <name>` を回して生き残りを確認する
 
 ## Git Hooks
 
@@ -131,7 +131,9 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 - **`lib/history/history_controller.dart`**: 履歴の状態（`HistoryController`、`ChangeNotifier`）。読み込み・追加・保存を持ち、Widget に依存しない。`add(Factorization)` が渡された `now` の時刻で `HistoryEntry` を作る。読み込み前に追加した履歴は読み込んだ履歴の後ろに続ける。保存先に触れなかったら保存しない（保存済みの履歴を空で上書きしないため）。保存の失敗は `bestEffort` で握りつぶす
 - **`lib/app/settings_controller.dart`**: 表示設定の状態（`SettingsController`、`ChangeNotifier`）。「今日の素因数分解」バナーの表示と数の表示形式の読み込み・変更・保存を持ち、Widget に依存しない。読み込み前に変えた設定はその操作を優先し、読めなければ既定値にする。保存の失敗は `bestEffort` で握りつぶす
 - **`lib/app/app_drawer.dart`**: ドロワー（`AppDrawer`、状態を持たない）。履歴・バナーの表示切替・数の表示形式・アプリ情報のリンク
-- **`lib/calculator/calculator_form.dart`**: 計算機の入力・結果表示（`CalculatorForm`）
+- **`lib/calculator/calculator_form.dart`**: 計算機の入力・結果表示（`CalculatorForm`）。入力は常に式として計算してから素因数分解する（数だけの入力も式の一種で、モードの切り替えはない）。式を入力したときだけ、結果の前に `2×3+4^4 = 262` の行を出す（`CalculatedOutput.expression`、`expressionLine`。コピー・共有にも入る）。履歴に残すのは計算後の数だけ
+- **`lib/calculator/expression.dart`**: 式（`+ - * ^ ( )`）の計算。`petitparser` の `ExpressionBuilder` で構文を調べ、`BigInt` で計算する（`evaluateExpression` → `ExpressionResult` の `Evaluated` / `InvalidExpression` / `TooLarge`）。優先順位は `^`（右結合）、符号、`*`、`+` `-` の順（`-2^2` は -4）。途中の値も 30 桁まで（`9^9^9` で固まらないよう、べき乗は計算前に止める）。割り算は非対応だが、黙って別の数にならないよう `/` は入力できてエラーになる。全角や「×」「x」は `normalizeExpression` で半角にそろえる
+- **`lib/calculator/operator_bar.dart`**: 入力欄の下の演算子ボタン（`OperatorBar`）。入力欄にフォーカスがある間だけ見え、見えない間も場所は空けておく（下のボタンが動かないように）
 - **`lib/calculator/judge.dart`**: Core business logic (Miller-Rabin primality test, Pollard-Brent factorization on `BigInt`; アルゴリズム本体は `yield` で区切れる `sync*`。`factorizeSync(BigInt)` は最後まで同期で回す版（テスト・isolate 用）、`factorizeAsync(n, CancelToken)` は約 50ms ごとにイベントループへ制御を返す版で、Web ではこれをメインスレッドで使う（Web には Isolate がなく `compute` だと画面が固まるため。速度は同期版と同程度）。Web 以外は `lib/calculator/judge_isolate.dart` の `factorizeInIsolate` で別 Isolate に出す（メインスレッドで区切ると 1 フレーム 16.7ms を超えて描画が落ちるため）。どちらも `CancelToken.cancel()` で `CancelledException` を投げて止まる。結果は `Factorization`（文言を含まない）)
 - **`lib/calculator/factorization.dart`**: 因数分解の結果のデータ（`Factorization`: `n` と素因数の昇順の `PrimePower` のリスト、`isPrime` / `isComposite`）。表示の文言・形式は持たない。`notation`（`2^2x3`）は履歴の保存形式で、`fromNotation` で戻す（素数・1 以下は保存しないので、null で 2 以上なら素数とみなす）
 - **`lib/calculator/trivia.dart`**: Replaces the primality header for special numbers (perfect / Mersenne / Fermat / palindromic / Sophie Germain / twin primes, 1729, 57 Grothendieck), e.g. "6は素数、ではなく完全数です！". `CalculatorController` が計算後に `triviaFor` で求めて `CalculatedOutput.trivia` に持ち、`HistoryPage` は行ごとに求めて覚える。見出しの文言は `result_text.dart` の `resultHeader` が組み立てる. To extend: add a `Trivia` value, its `isXxx` ARB strings (suffix after the number), a case in `_triviaHeader`（`lib/calculator/result_text.dart`）and a test
@@ -142,7 +144,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 - **`lib/shared/date_key.dart`**: 出題日 `yyyyMMdd`（int）の変換（`jstDateKey` / `formatDateKey` / 連続判定用の通し日数 `dayIndexOf`・`dateKeyOfDayIndex`）。出題・保存・累計が共有する
 - **`lib/daily/daily_stats.dart` / `lib/daily/daily_records_page.dart`**: 「今日の素因数分解」の累計成績と記録画面。`DailyRepository.loadAll()` が `daily_<yyyyMMdd>` を全部読み（破損した日は除く）、`DailyStats.compute` が連続日数（今日が未クリアなら昨日までの連続を続行中として数える）・最長連続・クリア日数・ノーミス数・ベストタイム（時計変更で 0 になった記録は除く）を求める。バナー（記録ボタンと連続日数）、挑戦画面（AppBar の記録ボタン、クリア後の連続日数）から使う
 - **`lib/app/settings_repository.dart`**: 表示設定（ドロワーのスイッチで「今日の素因数分解」バナーの表示/非表示を切り替え、`shared_preferences` に保存。既定は表示）
-- **`lib/format/number_style.dart`**: 数の表示形式（そのまま/カンマ区切り/アポストロフィ区切り/単位つき）。結果・履歴・コピー・共有の表示時に整形する（保存値は素の数字）。単位つき（万・億…）は日本語のみで、英語では選択肢を出さず `effectiveStyle` で plain 扱いにする。数字だけの文字列を整形する（`formatDigits`）。どの数を整形するかは `result_text.dart` が決める。設定は `SettingsRepository` に保存。コピー・共有は画面に出ている形式のまま出す（入力欄は `digitsOnly` なのでカンマ付きは貼っても数字に戻るが、単位つきの「万」「億」は消えて別の数になる）。「今日の素因数分解」の画面・シェア文は対象外（n が小さく効果が薄いため）
+- **`lib/format/number_style.dart`**: 数の表示形式（そのまま/カンマ区切り/アポストロフィ区切り/単位つき）。結果・履歴・コピー・共有の表示時に整形する（保存値は素の数字）。単位つき（万・億…）は日本語のみで、英語では選択肢を出さず `effectiveStyle` で plain 扱いにする。数字だけの文字列を整形する（`formatDigits`）。どの数を整形するかは `result_text.dart` が決める。設定は `SettingsRepository` に保存。コピー・共有は画面に出ている形式のまま出す（入力欄は数字と演算子以外を捨てるのでカンマ付きは貼っても数字に戻るが、単位つきの「万」「億」は消えて別の数になる）。「今日の素因数分解」の画面・シェア文は対象外（n が小さく効果が薄いため）
 - **`lib/calculator/result_text.dart`**: `Factorization` から結果欄・コピー・共有・履歴の行を組み立てる（`resultLines`。1 行目は数＋見出し（`resultHeader`）、合成数なら 2 行目に `n=2^2x3`）。数（n と素因数）は表示形式で整形し、指数は整形しない。`breakable` で「=」の直後と「x」の直前にだけ折り返し用の幅のない空白を入れる（画面のみ。コピー・共有には入れない）。表示中の結果も履歴も、表示するときの言語で出る
 - **`lib/calculator/spoken.dart`**: スクリーンリーダー向けの読み上げ文。`Factorization` を「60は2の2乗かける3かける5」のように言葉にする（ARB の `spoken*`）。結果の `Text.semanticsLabel`（`liveRegion` で計算完了も読み上げる）、計算中のインジケーター、履歴の各行に使う。数の整形は、日本語の単位つき（「1万2345」）のときだけ読み上げにも反映し、カンマ・アポストロフィ区切りは素の数字のまま読ませる（指数は整形しない）。表示用の文字列（折り返し用の不可視文字を含む）は変えない。`semanticsLabel` を付けた `Text` は `Semantics` で包まれるので、テストで段落を取るときは `find.descendant(of: ..., matching: find.byType(RichText))` を使う
 - **`lib/shared/share.dart`**: 共有（`shareText`: 共有シート、なければクリップボードにコピーして `ShareOutcome.copied`。`originOf`: iPad のポップオーバーの基準位置）。結果の共有と「今日の素因数分解」のシェアが共有する
@@ -201,6 +203,7 @@ The app supports Japanese and English:
 - `intl: ^0.20.2` - Date/number formatting
 - `shared_preferences: ^2.3.0` - Persisting calculation history
 - `url_launcher: ^6.3.0` - External links in drawer
+- `petitparser: ^7.1.0` - 式の構文解析
 - `share_plus: ^13.3.1` - Sharing the daily challenge result
 
 ### Dev Dependencies
@@ -218,6 +221,8 @@ The app supports Japanese and English:
 ### Testing
 - `test/judge_test.dart`: primality (Carmichael numbers, strong pseudoprimes), factorization (prime powers, trial-division boundary, ~30-digit semiprime), trivial inputs, `factorizeAsync`（同期版と同じ結果・制御を返すこと・中止）。Chrome でも走る
 - `test/judge_isolate_test.dart`: `Factorization` round trip through the real `compute` isolate, `factorizeInIsolate`（同期版と同じ結果・中止・異常終了）。VM だけ
+- `test/expression_test.dart`: 式の優先順位と結合の向き、30 桁の精度、構文エラー、30 桁の上限（途中の値を含む）、巨大なべき乗、全角・記号の正規化。Chrome でも走る
+- `test/expression_input_test.dart`: 式の入力から結果・共有まで、エラー文、桁数の表示、演算子ボタン（カーソル位置・選択範囲・フォーカスの維持・文字数の上限・ほかのボタンが動かないこと）
 - `test/trivia_test.dart`: each special-number category and near-miss numbers (e.g. 121, 120, 15)
 - `test/factorization_test.dart`: `isPrime` / `isComposite`、`notation`、`fromNotation`（素数・1 以下、30 桁、往復、壊れた記法は `FormatException`）
 - `test/result_text_test.dart`: 見出し（豆知識が優先、全種類の豆知識の文言）、結果の行（合成数・素数・1 以下）、表示時の言語に従うこと、数の整形と指数の除外、負の数、折り返し位置
