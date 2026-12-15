@@ -45,7 +45,7 @@ This project is licensed under the [MIT License](LICENSE).
 ## 必要環境
 
 - Flutter 3.50 以上 (Dart 3.14 以上)
-- Android: AGP 9.1 / Gradle 9.3 (ラッパーに同梱)。古い Flutter ではビルドできません
+- Android: AGP 9.5 / Gradle 9.9 (ラッパーに同梱)。古い Flutter ではビルドできません
 
 ## セットアップ
 
