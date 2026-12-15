@@ -18,7 +18,7 @@ A Flutter app that factorizes a positive integer into primes. Supports Japanese 
 ## インストール / Install
 
 - Android: [Google Play](https://play.google.com/store/apps/details?id=project.My_prime_nember)
-- 動作環境: Android 5.0 (API 21) 以上
+- 動作環境: Android 7.0 (API 24) 以上
 
 ## 使い方 / Usage
 
@@ -56,7 +56,13 @@ flutter pub get
 git config core.hooksPath .githooks   # pre-commit フックを有効化 (初回のみ)
 ```
 
-pre-commit フックはコミット前に `flutter analyze` と `flutter test` を実行します。
+pre-commit フックはコミット前に、書式 (`dart format`)、`flutter analyze`、依存の向き、複雑度、`flutter test` を検査します。
+依存の向きには `lakos`、複雑度には `lizard` が必要で、入っていなければその検査は飛ばします (CI では必ず検査します)。
+
+```bash
+dart pub global activate lakos 2.0.7
+pip install lizard==1.26.0
+```
 
 ## 開発コマンド
 
@@ -81,8 +87,10 @@ Release ビルドの署名には `android/key.properties` が必要です (リ�
 
 | パス | 内容 |
 | --- | --- |
-| `lib/main.dart` | アプリのエントリポイントと計算画面 |
+| `lib/main.dart` | アプリのエントリポイント |
+| `lib/app/` | ホーム画面・ドロワー・設定 |
 | `lib/calculator/judge.dart` | 素数判定 (Miller-Rabin) と素因数分解 (Pollard-Brent) |
+| `lib/daily/` | 今日の素因数分解 |
 | `lib/history/history_*.dart` | 計算履歴 (`shared_preferences` で永続化) |
 | `lib/l10n/` | 日英のローカライズ (ARB) |
 | `test/` | テスト |
@@ -90,5 +98,7 @@ Release ビルドの署名には `android/key.properties` が必要です (リ�
 ## ブランチ運用と CI
 
 - `master` から feature ブランチを切り、`master` 向けに PR を作成します
-- GitHub Actions (`.github/workflows/ci.yml`) が `master` 向け PR と `master` への push で、`flutter analyze`、`flutter test`、debug APK のビルドを実行します
+- GitHub Actions (`.github/workflows/ci.yml`) が PR と `master` への push で、書式・静的解析・複雑度・テスト・依存の向き・CI のファイルの lint と、debug APK のビルドを検査します。Web のビルドは PR で検査します
+- 変更した行の 90% 以上をテストで通す必要があります (Codecov)
+- 検査の詳細は [CLAUDE.md](CLAUDE.md) にあります
 - 自動生成される各プラットフォームのプラグイン登録ファイル (`generated_plugin_registrant.*` など) は Git 管理対象外です

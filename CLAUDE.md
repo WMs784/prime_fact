@@ -233,6 +233,7 @@ The app supports Japanese and English:
 - `test/spoken_test.dart`: 読み上げ文（ja/en、べき乗、30 桁、素数・1 以下、豆知識）、結果の読み上げラベルと liveRegion、整形形式に依存しないこと、計算中ラベル、履歴の行
 - `test/history_controller_test.dart`: `HistoryController`（計算結果を `now` の時刻で残す・素数は因数分解を保存しない、読み込み前の追加の連結、保存先に触れなければ保存しない、破損なら上書きする、保存失敗でも残す、外から変えられない、破棄後に通知しないこと）
 - `test/settings_controller_test.dart`: `SettingsController`（読み込み中の値、読めなければ既定値、読み込み前の操作の優先、保存失敗でも残す、破棄後に通知しないこと）
+- `test/l10n_test.dart`: 日英の ARB のキーが一致すること（訳の漏れの検出）
 - `test/best_effort_test.dart`: 保存の失敗を握りつぶして続けること
 - `test/settings_test.dart`: daily banner toggle in the drawer and its persistence
 - `test/widget_test.dart`: calculator UI, input validation errors, localized results, history save races (injected `HistoryRepository`), failed and cancelled calculation (injected `Calculator`), drawer links (injected `UrlOpener`), wrapped result (line breaks only after `=` and before `x`), 表示中の結果が言語の切り替えに従うこと, copy/share buttons, fixed input position
