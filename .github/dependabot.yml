@@ -13,6 +13,19 @@ updates:
       pub-minor-patch:
         update-types: [minor, patch]
 
+  # Android のビルド (android/ の AGP・Kotlin・androidx)
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    # 公開直後の版は乗っ取り・取り下げの危険があるので、7 日待ってから PR を出す
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      gradle-minor-patch:
+        update-types: [minor, patch]
+
   # GitHub Actions (.github/workflows/*.yml)
   - package-ecosystem: github-actions
     directory: /

@@ -35,6 +35,20 @@ const _witnesses = [
   71,
 ];
 
+/// `base^exponent mod m`（`0 <= base < m`）。
+///
+/// `BigInt.modPow` は使わない。dart2js（Web）の実装がまれに誤った値を返し、たとえば素数
+/// 2^61 - 1 を合成数と判定して、存在しない因数を探し続けてしまうため（Dart 3.14 で確認）。
+BigInt _modPow(BigInt base, BigInt exponent, BigInt m) {
+  var result = BigInt.one;
+  var b = base;
+  for (var e = exponent; e > BigInt.zero; e >>= 1) {
+    if (e.isOdd) result = result * b % m;
+    b = b * b % m;
+  }
+  return result;
+}
+
 /// 素数判定（Miller-Rabin）。
 bool isProbablePrime(BigInt n) {
   if (n < BigInt.two) return false;
@@ -54,11 +68,11 @@ bool isProbablePrime(BigInt n) {
     final aBig = BigInt.from(a);
     if (aBig >= n) continue;
 
-    var x = aBig.modPow(d, n);
+    var x = _modPow(aBig, d, n);
     if (x == BigInt.one || x == n - BigInt.one) continue;
 
     for (var i = 0; i < r - 1; i++) {
-      x = x.modPow(BigInt.two, n);
+      x = x * x % n;
       if (x == n - BigInt.one) continue outer;
     }
     return false;
