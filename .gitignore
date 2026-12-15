@@ -53,3 +53,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 mutation-test-report/
+
+# Claude Code の個人用の設定
+.claude/settings.local.json
